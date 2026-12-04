@@ -10,6 +10,8 @@ import '../../features/games/ludo/ludo_module.dart';
 import '../../features/games/memory/memory_module.dart';
 import '../../features/games/undercover/undercover_module.dart';
 import '../../features/games/minesweeper/minesweeper_module.dart';
+import '../../features/games/nonogram/nonogram_module.dart';
+import '../../features/games/quadfall/quadfall_module.dart';
 import '../../features/games/snake/snake_module.dart';
 import '../../features/games/snakes_and_ladders/snakes_module.dart';
 import '../../features/games/solitaire/solitaire_module.dart';
@@ -21,6 +23,7 @@ import '../../features/games/quick_play/coin_flip/coin_flip_module.dart';
 import '../../features/games/quick_play/dice/dice_module.dart';
 import '../../features/games/quick_play/random_choice/random_choice_module.dart';
 import '../../features/games/quick_play/random_number/random_number_module.dart';
+import '../../features/games/quick_play/table_clock/table_clock_module.dart';
 import '../../features/games/arcade/avoider_module.dart';
 import '../../features/games/arcade/updraft_module.dart';
 import '../../features/games/arcade/jumper_module.dart';
@@ -29,12 +32,15 @@ import '../../features/games/arcade/reaction_module.dart';
 import '../../features/games/arcade/tower_builder_module.dart';
 import '../../features/games/mental_math/arithmetic_sprint_module.dart';
 import '../../features/games/mental_math/calcudoku_module.dart';
+import '../../features/games/mental_math/fraction_duel_module.dart';
 import '../../features/games/mental_math/missing_operator_module.dart';
 import '../../features/games/mental_math/sequence_module.dart';
 import '../../features/games/mental_math/target_number_module.dart';
 import '../../features/games/mental_math/true_false_module.dart';
 import '../../features/toys/double_pendulum/double_pendulum_module.dart';
 import '../../features/toys/falling_sand/falling_sand_module.dart';
+import '../../features/toys/life_grid/life_grid_module.dart';
+import '../../features/toys/ripple_tank/ripple_tank_module.dart';
 import 'game_category.dart';
 import 'game_module.dart';
 
@@ -47,6 +53,8 @@ final List<GameModule> kGameModules = <GameModule>[
   Game2048Module(),
   MinesweeperModule(),
   SudokuModule(),
+  NonogramModule(),
+  QuadfallModule(),
   SnakeModule(),
   MemoryModule(),
   FifteenPuzzleModule(),
@@ -64,13 +72,14 @@ final List<GameModule> kGameModules = <GameModule>[
   AnagramsModule(),
   WordSearchModule(),
 
-  // Mental Math — six drills sharing one difficulty, set on home.
+  // Mental Math — seven drills sharing one difficulty, set on home.
   ArithmeticSprintModule(),
   TrueFalseModule(),
   MissingOperatorModule(),
   TargetModule(),
   SequenceModule(),
   CalcudokuModule(),
+  FractionDuelModule(),
 
   // Quick Play — no setup screen; opening one is using it.
   CoinFlipModule(),
@@ -78,8 +87,9 @@ final List<GameModule> kGameModules = <GameModule>[
   BottleSpinnerModule(),
   RandomNumberModule(),
   RandomChoiceModule(),
+  TableClockModule(),
 
-  // Tiny Arcade — five one-input runs on the shared real-time loop.
+  // Tiny Arcade — six one-input runs on the shared real-time loop.
   JumperModule(),
   UpdraftModule(),
   TowerBuilderModule(),
@@ -90,6 +100,8 @@ final List<GameModule> kGameModules = <GameModule>[
   // Toys — sandboxes. Nothing to win, nothing to lose (§11a).
   FallingSandModule(),
   DoublePendulumModule(),
+  RippleTankModule(),
+  LifeGridModule(),
 ];
 
 /// Exposes the ordered module list to the widget tree.

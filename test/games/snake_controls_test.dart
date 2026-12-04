@@ -101,4 +101,17 @@ void main() {
     expect(find.textContaining('Swipe anywhere'), findsNothing);
     await stop(tester);
   });
+
+  testWidgets('landscape tablet lays out bounded D-pad cleanly', (tester) async {
+    await pumpGameScreen(
+      tester,
+      const PlaySnakeScreen(moduleId: 'snake', config: config),
+      size: const Size(1280, 800),
+    );
+    expect(tester.takeException(), isNull);
+    final padRect = tester.getRect(dpadKeys());
+    expect(padRect.bottom, lessThanOrEqualTo(800));
+    expect(padRect.height, lessThanOrEqualTo(300));
+    await stop(tester);
+  });
 }

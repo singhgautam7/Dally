@@ -68,7 +68,8 @@ class _SetupFrogScreenState extends ConsumerState<SetupFrogScreen> {
     return SetupScaffold(
       title: 'Frog Hop',
       startLabel: 'Start',
-      onStart: (race && !_namesDistinct) ? () {} : _start,
+      onStart: _start,
+      startEnabled: !race || _namesDistinct,
       onHowToPlay: () => openHowTo(context, ref,
           moduleId: widget.moduleId, subtitle: '$_perSide a side'),
       bestLine: _seriesLine(agg),

@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:dally/core/game/player_identity.dart';
+import 'package:dally/core/storage/settings.dart';
 import 'package:dally/core/theme/accents.dart';
 import 'package:dally/core/theme/palettes.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -33,8 +34,21 @@ void main() {
     }
   }
 
-  test('thirty combinations, and thirty is what the axes produce', () {
-    expect(everyTriple().length, 30);
+  test('every accent produces Light, Dark, and Pure black triples', () {
+    expect(everyTriple().length, kDallyAccents.length * 3);
+  });
+
+  group('every preset under expressive surface style', () {
+    for (final preset in DallyPalettes.presets) {
+      test('${preset.name} (expressive) clears all contrast thresholds', () {
+        final p = DallyPalettes.ofPreset(preset, style: PaletteStyle.expressive);
+        expect(contrastRatio(p.accent, p.bg), greaterThanOrEqualTo(textThreshold));
+        expect(contrastRatio(p.onAccent, p.accent), greaterThanOrEqualTo(textThreshold));
+        expect(contrastRatio(p.textPrimary, p.bg), greaterThanOrEqualTo(textThreshold));
+        expect(contrastRatio(p.textPrimary, p.surface), greaterThanOrEqualTo(textThreshold));
+        expect(contrastRatio(p.textMuted, p.bg), greaterThanOrEqualTo(textThreshold));
+      });
+    }
   });
 
   group('every mode × accent × amoled triple', () {

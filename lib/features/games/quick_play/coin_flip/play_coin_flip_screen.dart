@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -53,6 +56,8 @@ class _PlayCoinFlipScreenState extends ConsumerState<PlayCoinFlipScreen>
   int _countIndex = 0;
   CoinFace _shown = CoinFace.heads;
   bool _flipped = false;
+  Timer? _halfTimer;
+  Timer? _doneTimer;
 
   int get _count => _counts[_countIndex];
 
@@ -87,12 +92,16 @@ class _PlayCoinFlipScreenState extends ConsumerState<PlayCoinFlipScreen>
 
   @override
   void dispose() {
+    _halfTimer?.cancel();
+    _doneTimer?.cancel();
     _flip.dispose();
     super.dispose();
   }
 
   void _doFlip() {
     if (_flip.isAnimating) return;
+    _halfTimer?.cancel();
+    _doneTimer?.cancel();
     final rng = ref.read(randomProvider);
     final faces = flipCoins(rng, _count);
     final previous = _batch.length == _count
@@ -117,10 +126,10 @@ class _PlayCoinFlipScreenState extends ConsumerState<PlayCoinFlipScreen>
       ..forward(from: 0);
     Sounds.play(ref, Sfx.coinFlip);
     // The single-coin headline reads the same face the coin lands on.
-    Future<void>.delayed(const Duration(milliseconds: _flipMs ~/ 2), () {
+    _halfTimer = Timer(const Duration(milliseconds: _flipMs ~/ 2), () {
       if (mounted) setState(() => _shown = faces.first);
     });
-    Future<void>.delayed(_flip.duration!, () {
+    _doneTimer = Timer(_flip.duration!, () {
       if (mounted) Haptics.light(ref);
     });
   }
@@ -160,11 +169,16 @@ class _PlayCoinFlipScreenState extends ConsumerState<PlayCoinFlipScreen>
       module: widget.module,
       busy: _flip.isAnimating,
       clearLabel: 'Clear run',
-      onClear: () => setState(() {
-        _run = const CoinRun();
-        _batch = const [];
-        _flipped = false;
-      }),
+      onClear: () {
+        _halfTimer?.cancel();
+        _doneTimer?.cancel();
+        setState(() {
+          _run = const CoinRun();
+          _batch = const [];
+          _flipped = false;
+          _shown = CoinFace.heads;
+        });
+      },
       stylePreviewBuilder: (context, _, id) => Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -173,14 +187,19 @@ class _PlayCoinFlipScreenState extends ConsumerState<PlayCoinFlipScreen>
           CoinChip(face: CoinFace.tails, style: coinStyleFromId(id), size: 34),
         ],
       ),
-      result: Column(
+      result: LayoutBuilder(
+        builder: (context, constraints) {
+          final coinSide = math
+              .min(196.0, constraints.maxHeight.isFinite ? constraints.maxHeight - 88 : 196.0)
+              .clamp(96.0, 196.0);
+          return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (_count == 1)
             GestureDetector(
               onTap: _doFlip,
               child: SizedBox.square(
-                dimension: 196,
+                dimension: coinSide,
                 child: AnimatedBuilder(
                   animation: _flip,
                   builder: (context, _) => CustomPaint(
@@ -268,6 +287,8 @@ class _PlayCoinFlipScreenState extends ConsumerState<PlayCoinFlipScreen>
             ),
           ],
         ],
+      );
+        },
       ),
       controls: Column(
         mainAxisSize: MainAxisSize.min,

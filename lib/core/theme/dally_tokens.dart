@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'accents.dart' show contrastRatio;
+import 'accents.dart' show bestForegroundOn, contrastRatio;
 import 'palette.dart';
 import 'materials.dart';
 
@@ -77,6 +77,7 @@ class DallyTokens extends ThemeExtension<DallyTokens> {
   Color get pieceDark => palette.pieceDark;
   Color get pieceDarkOutline => palette.pieceDarkOutline;
   Color get moveHint => palette.moveHint;
+  Color get onDanger => bestForegroundOn(danger, ink: const Color(0xFF1E1B16));
   Color get selectedTint => palette.selectedTint;
   Color get lastMoveTint => palette.lastMoveTint;
   Color get chessLightSquare => palette.chessLightSquare;

@@ -3,10 +3,10 @@ import 'package:flutter/material.dart';
 import '../theme/dally_tokens.dart';
 import '../theme/spacing.dart';
 import '../theme/type_scale.dart';
+import 'app_icon_button.dart';
+import 'fields.dart';
 
-/// One numbered name field with a remove control — the row Undercover's player
-/// list is built from, and the same row Bottle Spinner's setup uses under a
-/// different header.
+/// One numbered player name field with an accessible remove button.
 class PlayerNameRow extends StatelessWidget {
   const PlayerNameRow({
     super.key,
@@ -34,36 +34,30 @@ class PlayerNameRow extends StatelessWidget {
         children: [
           SizedBox(
             width: 22,
-            child: Text('${index + 1}',
-                style: DallyType.monoSm.copyWith(fontSize: 12, color: t.textFaint)),
+            child: Text(
+              '${index + 1}',
+              style: DallyType.monoSm.copyWith(fontSize: 12, color: t.textFaint),
+            ),
           ),
           Expanded(
-            child: TextField(
+            child: LabelledField(
               controller: controller,
               onChanged: (_) => onChanged(),
               textCapitalization: TextCapitalization.words,
               maxLength: 16,
+              hintText: '$hintPrefix ${index + 1}',
               style: DallyType.body.copyWith(fontSize: 16, color: t.textPrimary),
-              decoration: InputDecoration(
-                isDense: true,
-                counterText: '',
-                hintText: '$hintPrefix ${index + 1}',
-                hintStyle: DallyType.body.copyWith(fontSize: 16, color: t.textFaint),
-                filled: true,
-                fillColor: t.surfaceAlt,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                border: OutlineInputBorder(
-                  borderRadius: Radii.containerBR,
-                  borderSide: BorderSide.none,
-                ),
-              ),
             ),
           ),
           if (canRemove)
-            IconButton(
+            AppIconButton(
+              icon: Icons.close_rounded,
+              semanticLabel: 'Remove player ${index + 1}',
+              kind: AppIconButtonKind.plain,
+              glyphSize: 18,
+              visualSize: 40,
+              color: t.textMuted,
               onPressed: onRemove,
-              icon: Icon(Icons.close_rounded, size: 18, color: t.textFaint),
-              splashRadius: 18,
             ),
         ],
       ),

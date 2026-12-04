@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'package:dally/core/storage/settings.dart';
 import 'package:dally/core/theme/accents.dart';
 import 'package:dally/core/theme/palette.dart';
 import 'package:dally/core/theme/palettes.dart';
@@ -7,16 +8,43 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('DallyPalettes', () {
-    test('ships six standard and two premium palettes', () {
-      expect(DallyPalettes.standard, hasLength(6));
-      expect(DallyPalettes.premium, hasLength(2));
-      expect(DallyPalettes.all, hasLength(8));
+    test('ships curated palettes across Light, Dark, and Pure black with zero PRO gates', () {
+      expect(DallyPalettes.presets, hasLength(20));
+      expect(DallyPalettes.all.every((p) => !p.isPremium), isTrue);
+      expect(DallyPalettes.amoledPresets.length, greaterThanOrEqualTo(4));
     });
 
-    test('ids are unique and stable', () {
+    test('ids are unique and include all original plus extended families', () {
       final ids = DallyPalettes.all.map((p) => p.id).toSet();
-      expect(ids, hasLength(8));
-      expect(ids, containsAll(['ink', 'ember', 'tide', 'paper', 'meadow', 'blush', 'void', 'neon']));
+      expect(ids, hasLength(20));
+      expect(
+        ids,
+        containsAll([
+          'ink',
+          'ember',
+          'tide',
+          'paper',
+          'meadow',
+          'blush',
+          'void',
+          'neon',
+          'cobalt',
+          'indigo',
+          'emerald',
+          'obsidian',
+        ]),
+      );
+    });
+
+    test('expressive surface style tints surface containers subtly toward accent', () {
+      final classic = DallyPalettes.byId('ink');
+      final expressive = DallyPalettes.ofPreset(
+        DallyPalettes.presetById('ink')!,
+        style: PaletteStyle.expressive,
+      );
+      expect(expressive.bg, classic.bg);
+      expect(expressive.surface, isNot(classic.surface));
+      expect(expressive.surfaceAlt, isNot(classic.surfaceAlt));
     });
 
     test('byId falls back to Ink for unknown ids', () {

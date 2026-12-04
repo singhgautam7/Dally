@@ -67,7 +67,8 @@ class _SetupSnakesScreenState extends ConsumerState<SetupSnakesScreen> {
     return SetupScaffold(
       title: 'Snakes & Ladders',
       startLabel: 'Start',
-      onStart: _namesDistinct ? _start : () {},
+      onStart: _start,
+      startEnabled: _namesDistinct,
       onHowToPlay: () => openHowTo(context, ref,
           moduleId: widget.moduleId, subtitle: '$_side×$_side'),
       preview: Row(

@@ -1,61 +1,68 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import '../motion/motion_level.dart';
+
 part 'settings.freezed.dart';
 part 'settings.g.dart';
 
-/// On-screen control scheme for gesture games (Snake).
+/// How real-time / grid games like Snake are steered.
 enum OnScreenControls { swipeOnly, dpad }
 
-/// Where Snake's D-pad sits under the board. Centre is the default: it fills
-/// the whole empty area, which is the easiest thing to hit without looking.
+/// Where the D-pad sits when [OnScreenControls.dpad] is active.
 enum DpadPosition { left, centre, right }
 
-/// User settings. Persisted as JSON; [schemaVersion] lets future changes
-/// migrate or safely reset rather than corrupt existing installs.
+/// User-selected theme mode axis: Light, Dark, or follow the OS setting.
+enum DallyThemeMode { light, dark, system }
+
+/// Surface colour character across every palette.
+enum PaletteStyle { expressive, classic }
+
+/// Global, non-game preferences, persisted as a single JSON blob.
 @freezed
 abstract class Settings with _$Settings {
   const factory Settings({
-    @Default(3) int schemaVersion,
+    @Default(4) int schemaVersion,
 
-    /// **Legacy.** One stored `themeId` became the three theme keys below in
-    /// v4. Still written for one release so a downgrade is survivable, and
-    /// still the migration source on first launch after the update — but never
-    /// read to build a palette.
+    /// Legacy key written alongside [presetId] for downgrade survivability.
     @Default('blush') String paletteId,
 
-    /// Theme axis 1 — `'light'` or `'dark'`.
+    /// `'light'`, `'dark'`, or `'system'`.
     @Default('light') String themeMode,
 
-    /// Theme axis 2 — one of the ten accent identities.
-    ///
-    /// The three theme defaults are the Blush preset, the one closest to the
-    /// app icon's pink; `settings_migrations.dart` keeps older blobs on theirs.
+    /// Accent colour identity (`kDallyAccents` id).
     @Default('blush') String accentId,
 
-    /// Theme axis 3 — true black background. Dark only; ignored in Light.
+    /// True black neutral surface ramp in dark mode.
     @Default(false) bool amoled,
 
-    /// Accessibility: promotes the two quiet text weights a step.
+    /// Optional named preset id when selected from a preset card (null = custom).
+    String? presetId,
+
+    /// Expressive (tinted container surfaces) vs Classic (pure neutral ramp).
+    @Default(PaletteStyle.expressive) PaletteStyle paletteStyle,
+
     @Default(false) bool highContrastText,
     @Default(true) bool hapticsEnabled,
     @Default(false) bool soundEnabled,
     @Default(OnScreenControls.dpad) OnScreenControls onScreenControls,
     @Default(DpadPosition.centre) DpadPosition dpadPosition,
     @Default(400) int longPressMs,
-
-    /// Ludo's die sits in the corner of whoever is in turn and is tapped to
-    /// roll. Off puts it back under the board with a Roll button.
     @Default(true) bool ludoDieFollowsTurn,
 
-    /// Collapses every animation to instant. Layered on top of the OS
-    /// accessibility setting, never instead of it.
-    @Default(false) bool reduceMotion,
+    /// Three-level motion preference: Auto (RAM-based), Expressive, Subtle, Off.
+    @Default(MotionPreference.auto) MotionPreference motionPreference,
 
-    /// Per-game selected style option, keyed by `gameId` → `styleOptionId`.
+    /// One-off Android device RAM classification cached in settings.
+    @Default(DeviceClass.unknown) DeviceClass deviceClass,
+
+    /// When top bars shrink into a floating header pill.
+    @Default(FloatingHeaderMode.always) FloatingHeaderMode floatingHeaderMode,
+
     @Default(<String, String>{}) Map<String, String> styleChoices,
   }) = _Settings;
 
-  factory Settings.fromJson(Map<String, Object?> json) => _$SettingsFromJson(json);
+  factory Settings.fromJson(Map<String, dynamic> json) =>
+      _$SettingsFromJson(json);
 
   static const Settings defaults = Settings();
 }

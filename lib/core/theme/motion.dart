@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../motion/motion_level.dart';
 import 'theme_controller.dart';
 
 /// Motion tokens. The design's rule: "Theme cross-fade 250ms. Everything else a
@@ -34,21 +35,22 @@ class Motion {
       reduceMotion ? Duration.zero : d;
 }
 
-/// Reads the OS "reduce motion" accessibility setting for the current frame.
-/// Prefer [reduceMotionEnabled], which also honours the in-app setting.
+/// True when the phone asks for no animation or [MotionScope] resolved to Off.
 bool reduceMotionOf(BuildContext context) =>
-    MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    MotionTokens.levelOf(context) == MotionLevel.off || systemMotionOff(context);
 
-/// The single reduce-motion answer: true when *either* the OS accessibility
-/// setting or Dally's own Settings toggle asks for it. Every animation in the
-/// app routes through this rather than reading one source.
+/// The single reduce-motion answer: true when the active motion level is [MotionLevel.off]
+/// (either via OS `Remove animations` / accessibility navigation OR in-app `Motion -> Off`).
 bool reduceMotionEnabled(BuildContext context, WidgetRef ref) =>
-    reduceMotionOf(context) ||
-    ref.watch(settingsControllerProvider.select((s) => s.reduceMotion));
+    MotionTokens.levelOf(context) == MotionLevel.off ||
+    ref.watch(motionLevelProvider) == MotionLevel.off ||
+    systemMotionOff(context);
 
-/// Non-watching variant, for callbacks and `initState`.
+/// Non-watching variant, for callbacks and `initState`/`didChangeDependencies`.
 bool readReduceMotion(BuildContext context, WidgetRef ref) =>
-    reduceMotionOf(context) || ref.read(settingsControllerProvider).reduceMotion;
+    MotionTokens.levelOf(context) == MotionLevel.off ||
+    ref.read(motionLevelProvider) == MotionLevel.off ||
+    systemMotionOff(context);
 
 /// The named beats of the shared motion language. A preset is nothing but a
 /// duration + curve + shape; every game animates through these rather than
@@ -193,6 +195,9 @@ mixin MotionRunner<T extends StatefulWidget> on State<T>, TickerProviderStateMix
     _preset = null;
     if (pending != null && !pending.isCompleted) pending.complete();
   }
+
+  /// Stops any in-flight motion beat immediately without disposing the controller.
+  void stopMotion() => _finishPending();
 
   void disposeMotion() {
     _finishPending();

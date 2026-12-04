@@ -146,9 +146,7 @@ class GenericPalettePreview extends StatelessWidget {
                             fontSize: 8,
                             letterSpacing: 0.9,
                             color: p.accent,
-                          ))
-                    else if (p.isPremium)
-                      _proBadge(p),
+                          )),
                   ],
                 ),
               ),
@@ -174,27 +172,4 @@ class GenericPalettePreview extends StatelessWidget {
     );
     return flex != null ? Expanded(flex: flex, child: child) : child;
   }
-
-  Widget _proBadge(Palette p) => Container(
-        padding: const EdgeInsets.fromLTRB(5, 2, 7, 2),
-        decoration: BoxDecoration(
-          color: p.surfaceAlt,
-          borderRadius: Radii.pillBR,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.lock, size: 8, color: p.accent),
-            const SizedBox(width: 3),
-            Text(
-              'PRO',
-              style: DallyType.monoSm.copyWith(
-                fontSize: 8,
-                letterSpacing: 0.8,
-                color: p.accent,
-              ),
-            ),
-          ],
-        ),
-      );
 }

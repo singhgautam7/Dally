@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/game/player_identity.dart';
 import '../../../../core/theme/type_scale.dart';
+import '../../../../core/util/glyph_cache.dart';
 import '../logic/snakes_and_ladders.dart';
 
 /// The numbered grid, its climbs and chutes, and every token — one painter.
@@ -90,15 +91,12 @@ class SnakesPainter extends CustomPainter {
   }
 
   void _label(Canvas canvas, Offset at, String text) {
-    TextPainter(
-      text: TextSpan(
-        text: text,
-        style: DallyType.monoChip.copyWith(fontSize: _cell * 0.24, color: textFaint),
-      ),
-      textDirection: TextDirection.ltr,
-    )
-      ..layout()
-      ..paint(canvas, at);
+    GlyphCache.paint(
+      canvas,
+      at,
+      text,
+      DallyType.monoChip.copyWith(fontSize: _cell * 0.24, color: textFaint),
+    );
   }
 
   void _paintLinks(Canvas canvas) {

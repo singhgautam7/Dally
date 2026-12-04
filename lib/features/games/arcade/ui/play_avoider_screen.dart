@@ -29,6 +29,8 @@ class _PlayAvoiderScreenState extends ConsumerState<PlayAvoiderScreen>
   ArcadeRunState _state = ArcadeRunState.ready;
   DateTime _startedAt = DateTime.now();
   double _best = 0;
+  final ValueNotifier<int> _repaint = ValueNotifier<int>(0);
+  int _lastScore = 0;
 
   @override
   void initState() {
@@ -45,6 +47,7 @@ class _PlayAvoiderScreenState extends ConsumerState<PlayAvoiderScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _repaint.dispose();
     super.dispose();
   }
 
@@ -57,11 +60,16 @@ class _PlayAvoiderScreenState extends ConsumerState<PlayAvoiderScreen>
   void _ensureCore(Size size) {
     if (_core != null && _arena == size) return;
     _arena = size;
+    if (_core != null && _state == ArcadeRunState.running) {
+      _core!.resize(size.width, size.height);
+      return;
+    }
     _core = AvoiderCore(
       rng: ref.read(randomProvider),
       arenaWidth: size.width,
       arenaHeight: size.height,
     )..reset();
+    _lastScore = 0;
   }
 
   @override
@@ -74,11 +82,18 @@ class _PlayAvoiderScreenState extends ConsumerState<PlayAvoiderScreen>
 
   @override
   void onLoopFrame() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    _repaint.value++;
+    final s = _core?.score ?? 0;
+    if (s != _lastScore) {
+      _lastScore = s;
+      setState(() {});
+    }
   }
 
   void _startRun() {
     _core!.reset();
+    _lastScore = 0;
     resetLoop();
     _startedAt = DateTime.now();
     setState(() => _state = ArcadeRunState.running);
@@ -134,13 +149,16 @@ class _PlayAvoiderScreenState extends ConsumerState<PlayAvoiderScreen>
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTapDown: (_) => _tap(),
-          child: CustomPaint(
-            size: size,
-            painter: AvoiderPainter(
-              core: _core!,
-              accent: t.accent,
-              ink: t.textPrimary,
-              border: t.border,
+          child: ValueListenableBuilder<int>(
+            valueListenable: _repaint,
+            builder: (_, _, _) => CustomPaint(
+              size: size,
+              painter: AvoiderPainter(
+                core: _core!,
+                accent: t.accent,
+                ink: t.textPrimary,
+                border: t.border,
+              ),
             ),
           ),
         );

@@ -72,27 +72,35 @@ class _PlaySolitaireScreenState extends ConsumerState<PlaySolitaireScreen>
   @override
   bool get motionReduced => _reduceMotion;
   bool _reduceMotion = false;
+  bool _didInitialDeal = false;
+  int _dealGen = 0;
 
   @override
   void initState() {
     super.initState();
     initClock();
-    _deal();
+    _initDealState();
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _reduceMotion = readReduceMotion(context, ref);
+    if (!_didInitialDeal) {
+      _didInitialDeal = true;
+      _playDeal();
+    }
   }
 
   @override
   void dispose() {
+    _dealGen++;
     disposeClock();
     super.dispose();
   }
 
-  void _deal() {
+  void _initDealState() {
+    _dealGen++;
     _game = Solitaire(
         random: ref.read(randomProvider), drawCount: widget.config.drawCount);
     _startedAt = DateTime.now();
@@ -101,9 +109,14 @@ class _PlaySolitaireScreenState extends ConsumerState<PlaySolitaireScreen>
     _flight = null;
     _rejected = null;
     _drag = null;
+    _dealProgress = 1;
     _undo.reset();
     resetClock();
     startClock();
+  }
+
+  void _deal() {
+    _initDealState();
     _playDeal();
   }
 
@@ -111,15 +124,20 @@ class _PlaySolitaireScreenState extends ConsumerState<PlaySolitaireScreen>
   /// The board is already dealt underneath — this only animates their arrival,
   /// so an interrupting tap simply lands on a finished table.
   Future<void> _playDeal() async {
+    final gen = _dealGen;
     if (motionReduced) {
-      _dealProgress = 1;
+      if (mounted && _dealProgress != 1) setState(() => _dealProgress = 1);
       return;
     }
     _dealProgress = 0;
     await play(MotionPreset.appear,
         duration: const Duration(milliseconds: 780),
-        onTick: () => setState(() => _dealProgress = motionValue));
-    if (mounted) setState(() => _dealProgress = 1);
+        onTick: () {
+          if (mounted && _dealGen == gen) {
+            setState(() => _dealProgress = motionValue);
+          }
+        });
+    if (mounted && _dealGen == gen) setState(() => _dealProgress = 1);
   }
 
   SolitaireLayout get _layout => SolitaireLayout(_game, _boardSize);
@@ -213,8 +231,9 @@ class _PlaySolitaireScreenState extends ConsumerState<PlaySolitaireScreen>
 
   Future<void> _autoComplete() async {
     if (_busy) return;
+    final gen = _dealGen;
     _busy = true;
-    while (!_game.isWon) {
+    while (!_game.isWon && _dealGen == gen) {
       final before = _layout;
       CardRef? next;
       for (var c = 0; c < Solitaire.columns; c++) {
@@ -233,12 +252,14 @@ class _PlaySolitaireScreenState extends ConsumerState<PlaySolitaireScreen>
       _game.move(next, PileKind.foundation, _game.foundationFor(cards.first));
       final destination =
           _layout.foundationRect(_game.foundationFor(cards.first)).topLeft;
-      setState(() => _flight = (cards, origin, destination));
-      await play(MotionPreset.move, duration: Motion.quick);
-      if (!mounted) return;
+      if (!motionReduced) {
+        setState(() => _flight = (cards, origin, destination));
+        await play(MotionPreset.move, duration: Motion.quick);
+      }
+      if (!mounted || _dealGen != gen) return;
     }
+    if (!mounted || _dealGen != gen) return;
     _busy = false;
-    if (!mounted) return;
     setState(() => _flight = null);
     _checkWin();
   }

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../motion/motion_level.dart';
+import '../motion/shape_loader.dart';
+import '../motion/shimmer.dart';
 import '../theme/dally_tokens.dart';
-import '../theme/motion.dart';
 import '../theme/spacing.dart';
 import '../theme/type_scale.dart';
 
@@ -24,107 +26,22 @@ class DallyLoadingMark extends StatefulWidget {
   State<DallyLoadingMark> createState() => _DallyLoadingMarkState();
 }
 
-class _DallyLoadingMarkState extends State<DallyLoadingMark>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 480),
-  );
-
-  @override
-  void initState() {
-    super.initState();
-    // Reduced motion keeps the mark visible but still — it is an indicator, not
-    // decoration, so it must not simply disappear.
-    if (!WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations) {
-      _c.repeat();
-    }
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
+class _DallyLoadingMarkState extends State<DallyLoadingMark> {
   @override
   Widget build(BuildContext context) {
-    final color = widget.color ?? context.tokens.accent;
-    final gap = widget.tile * 0.3;
-    final extent = widget.tile * 2 + gap;
-    return RepaintBoundary(
-      child: Semantics(
-        label: 'Loading',
-        child: SizedBox(
-          width: extent,
-          height: extent,
-          child: AnimatedBuilder(
-            animation: _c,
-            builder: (context, _) => CustomPaint(
-              painter: _MarkPainter(
-                t: _c.value,
-                color: color,
-                tile: widget.tile,
-                gap: gap,
-                animating: _c.isAnimating,
-              ),
-            ),
-          ),
-        ),
+    final extent = widget.tile * 2 + widget.tile * 0.3;
+    return Semantics(
+      label: 'Loading',
+      child: ShapeLoader(
+        size: (extent * 2.2).clamp(20.0, 48.0),
+        color: widget.color ?? context.tokens.accent,
       ),
     );
   }
 }
 
-class _MarkPainter extends CustomPainter {
-  _MarkPainter({
-    required this.t,
-    required this.color,
-    required this.tile,
-    required this.gap,
-    required this.animating,
-  });
-
-  final double t;
-  final Color color;
-  final double tile;
-  final double gap;
-  final bool animating;
-
-  // Clockwise from top-left, so the light travels round the tile.
-  static const List<Offset> _order = [
-    Offset(0, 0),
-    Offset(1, 0),
-    Offset(1, 1),
-    Offset(0, 1),
-  ];
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint();
-    final radius = Radius.circular(tile * 0.33);
-    for (var i = 0; i < 4; i++) {
-      // Each square trails the previous by 110ms of the 480ms loop.
-      final phase = (t - i * (110 / 480)) % 1.0;
-      final opacity = animating ? 1.0 - 0.84 * phase : 1.0;
-      paint.color = color.withValues(alpha: opacity);
-      final o = _order[i];
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(o.dx * (tile + gap), o.dy * (tile + gap), tile, tile),
-          radius,
-        ),
-        paint,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_MarkPainter old) => old.t != t || old.color != color;
-}
-
-/// A skeleton block: `surfaceAlt` on `surface`, radius 4–5, no shimmer, no
-/// pulse. Reserve the final layout's space with these so nothing jumps.
+/// A skeleton block using [ShimmerBox] (animated highlight in Expressive,
+/// static surface block in Subtle/Off).
 class Skeleton extends StatelessWidget {
   const Skeleton({super.key, this.width, required this.height, this.radius = 5});
 
@@ -135,13 +52,13 @@ class Skeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return Container(
+    final highlight = Color.lerp(t.surfaceAlt, t.textPrimary, 0.08)!;
+    return ShimmerBox(
       width: width,
       height: height,
-      decoration: BoxDecoration(
-        color: t.surfaceAlt,
-        borderRadius: BorderRadius.circular(radius),
-      ),
+      radius: radius,
+      base: t.surfaceAlt,
+      highlight: highlight,
     );
   }
 }
@@ -221,8 +138,10 @@ class _LoadingGateState extends State<LoadingGate> {
 
   @override
   Widget build(BuildContext context) => AnimatedSwitcher(
-        duration: const Duration(milliseconds: 160),
-        switchInCurve: Motion.curve,
+        duration: MotionTokens.levelOf(context) == MotionLevel.off
+            ? MotionTokens.fxInstant
+            : const Duration(milliseconds: 160),
+        switchInCurve: MotionTokens.curveEffects,
         child: _showChild
             ? KeyedSubtree(key: const ValueKey('content'), child: widget.child)
             : KeyedSubtree(key: const ValueKey('skeleton'), child: widget.skeleton),

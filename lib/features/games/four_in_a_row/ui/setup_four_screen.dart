@@ -65,7 +65,8 @@ class _SetupFourScreenState extends ConsumerState<SetupFourScreen> {
     return SetupScaffold(
       title: 'Four-in-a-Row',
       startLabel: 'Start',
-      onStart: _namesDistinct ? _start : () {},
+      onStart: _start,
+      startEnabled: _namesDistinct,
       onHowToPlay: () => openHowTo(context, ref,
           moduleId: widget.moduleId, subtitle: '${_size.$1}×${_size.$2}'),
       bestLine: _seriesLine(agg),

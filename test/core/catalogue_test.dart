@@ -63,7 +63,7 @@ void main() {
       }
     });
 
-    test('the five Quick Play tools are exactly the approved ones', () {
+    test('the Quick Play tools are exactly the approved ones', () {
       final quick = registry
           .where((m) => m.category == GameCategory.quickPlay)
           .map((m) => m.id)
@@ -74,12 +74,13 @@ void main() {
         'bottle_spinner',
         'random_number',
         'random_choice',
+        'table_clock',
       });
     });
 
-    test('the six Mental Math drills and six Arcade games are all registered', () {
+    test('the Mental Math drills and Arcade games are all registered', () {
       final math = registry.where((m) => m.category == GameCategory.mentalMath);
-      expect(math.length, 6);
+      expect(math.length, 7);
       final arcade = registry.where((m) => m.category == GameCategory.arcade);
       // Updraft joined the five the v2 handoff specified. Snake is a Classic.
       expect(arcade.map((m) => m.id).toSet(), {
@@ -170,7 +171,7 @@ void main() {
 
     test('a category narrows to that category', () {
       const filter = HomeFilterState(category: GameCategory.quickPlay);
-      expect(countFor(registry, filter, nonedPlayed), 5);
+      expect(countFor(registry, filter, nonedPlayed), 6);
     });
 
     test('dimensions intersect rather than union', () {

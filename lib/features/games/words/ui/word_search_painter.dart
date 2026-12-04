@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/spacing.dart';
 import '../../../../core/theme/type_scale.dart';
+import '../../../../core/util/glyph_cache.dart';
 import '../logic/word_search.dart';
 
 /// The letter grid, the words already found, and the line being dragged — all
@@ -85,17 +86,16 @@ class WordSearchPainter extends CustomPainter {
                   : success.withValues(alpha: 0.32),
           );
         }
-        final tp = TextPainter(
-          text: TextSpan(
-            text: game.puzzle.letterAt(r, c).toUpperCase(),
-            style: DallyType.monoChip.copyWith(
-              fontSize: cell * 0.46,
-              color: isSelected ? onAccent : (isFound ? ink : textMuted),
-            ),
+        GlyphCache.paint(
+          canvas,
+          rect.center,
+          game.puzzle.letterAt(r, c).toUpperCase(),
+          DallyType.monoChip.copyWith(
+            fontSize: cell * 0.46,
+            color: isSelected ? onAccent : (isFound ? ink : textMuted),
           ),
-          textDirection: TextDirection.ltr,
-        )..layout();
-        tp.paint(canvas, rect.center - Offset(tp.width / 2, tp.height / 2));
+          centred: true,
+        );
       }
     }
 

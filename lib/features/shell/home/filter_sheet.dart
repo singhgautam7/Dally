@@ -6,6 +6,7 @@ import '../../../core/game/game_registry.dart';
 import '../../../core/theme/dally_tokens.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/type_scale.dart';
+import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/dally_toggle.dart';
 import '../../../core/widgets/filter_chip_pill.dart';
 import '../../../core/widgets/primary_pill.dart';
@@ -59,10 +60,12 @@ class _FilterSheetBodyState extends ConsumerState<_FilterSheetBody> {
                   Expanded(
                     child: Text('Filters', style: DallyType.title.copyWith(color: t.textPrimary)),
                   ),
-                  GestureDetector(
-                    onTap: () => setState(() => _draft = const HomeFilterState()),
-                    child: Text('Reset',
-                        style: DallyType.bodyStrong.copyWith(fontSize: 13, color: t.accent)),
+                  AppButton(
+                    label: 'Reset',
+                    kind: AppButtonKind.text,
+                    fullWidth: false,
+                    compact: true,
+                    onPressed: () => setState(() => _draft = const HomeFilterState()),
                   ),
                 ],
               ),
@@ -113,8 +116,9 @@ class _FilterSheetBodyState extends ConsumerState<_FilterSheetBody> {
               DallyToggle(
                 title: 'Never played only',
                 value: _draft.neverPlayedOnly,
+                enabled: _draft.neverPlayedOnly ||
+                    viable(_draft.copyWith(neverPlayedOnly: true)),
                 onChanged: (v) {
-                  // Only allow turning it on when something would survive it.
                   if (v && !viable(_draft.copyWith(neverPlayedOnly: true))) return;
                   setState(() => _draft = _draft.copyWith(neverPlayedOnly: v));
                 },

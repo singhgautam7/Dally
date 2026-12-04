@@ -5,6 +5,7 @@ import '../../../../core/game/game_module.dart';
 import '../../../../core/theme/dally_tokens.dart';
 import '../../../../core/theme/spacing.dart';
 import '../../../../core/theme/type_scale.dart';
+import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/game_exit.dart';
 import '../../../../core/widgets/how_to_play.dart';
 import '../../../../core/widgets/pause_sheet.dart';
@@ -254,10 +255,12 @@ class _DeathCard extends StatelessWidget {
               Text('Tap anywhere to play again',
                   style: DallyType.body.copyWith(fontSize: 13, color: t.textMuted)),
               const Gap(Insets.s3),
-              GestureDetector(
-                onTap: onLeave,
-                child: Text('Leave',
-                    style: DallyType.body.copyWith(fontSize: 12, color: t.textFaint)),
+              AppButton(
+                label: 'Leave',
+                kind: AppButtonKind.text,
+                fullWidth: false,
+                compact: true,
+                onPressed: onLeave,
               ),
             ],
           ),

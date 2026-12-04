@@ -1,99 +1,112 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../motion/haptics.dart';
+import '../motion/pressable.dart';
 import '../theme/dally_tokens.dart';
-import '../theme/motion.dart';
-import '../theme/type_scale.dart';
 import '../theme/spacing.dart';
+import '../theme/type_scale.dart';
 
-/// A labelled on/off row: title + optional subtitle on the left, a pill switch
-/// on the right. On = accent track with an onAccent knob; off = surfaceAlt track
-/// with a faint knob.
+/// Shared toggle row backed by Material 3 [Switch] and [Pressable] row
+/// feedback. Supports optional [enabled] state that dims and ignores pointer
+/// input cleanly when unavailable.
 class DallyToggle extends StatelessWidget {
   const DallyToggle({
     super.key,
     required this.title,
+    this.subtitle,
     required this.value,
     required this.onChanged,
-    this.subtitle,
+    this.enabled = true,
   });
 
   final String title;
   final String? subtitle;
   final bool value;
   final ValueChanged<bool> onChanged;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return Semantics(
-      toggled: value,
-      label: title,
-      child: InkWell(
-        onTap: () => onChanged(!value),
+
+    final Widget row = Pressable(
+      kind: PressKind.row,
+      enabled: enabled,
+      onTap: enabled
+          ? () {
+              DallyHaptics.tick();
+              onChanged(!value);
+            }
+          : null,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(title, style: DallyType.bodyStrong.copyWith(color: t.textPrimary)),
+                  Text(
+                    title,
+                    style: DallyType.body.copyWith(
+                      color: enabled ? t.textPrimary : t.textFaint,
+                    ),
+                  ),
                   if (subtitle != null) ...[
                     const SizedBox(height: 2),
                     Text(
                       subtitle!,
-                      style: DallyType.body.copyWith(fontSize: 12, color: t.textFaint),
+                      style: DallyType.label.copyWith(
+                        fontSize: 12,
+                        color: enabled ? t.textMuted : t.textFaint,
+                      ),
                     ),
                   ],
                 ],
               ),
             ),
-            const SizedBox(width: 12),
-            _Switch(value: value, tokens: t),
+            const Gap.h(Insets.s3),
+            Switch(
+              value: value,
+              onChanged: enabled
+                  ? (v) {
+                      DallyHaptics.tick();
+                      onChanged(v);
+                    }
+                  : null,
+              thumbColor: WidgetStateProperty.resolveWith((states) {
+                if (states.contains(WidgetState.disabled)) return t.textFaint;
+                return states.contains(WidgetState.selected)
+                    ? t.onAccent
+                    : t.textMuted;
+              }),
+              trackColor: WidgetStateProperty.resolveWith((states) {
+                if (states.contains(WidgetState.disabled)) {
+                  return t.surfaceAlt;
+                }
+                return states.contains(WidgetState.selected)
+                    ? t.accent
+                    : t.surfaceAlt;
+              }),
+              trackOutlineColor: WidgetStateProperty.resolveWith((states) {
+                if (states.contains(WidgetState.selected)) {
+                  return Colors.transparent;
+                }
+                return t.border;
+              }),
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
           ],
         ),
       ),
     );
-  }
-}
 
-class _Switch extends ConsumerWidget {
-  const _Switch({required this.value, required this.tokens});
-  final bool value;
-  final DallyTokens tokens;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = tokens;
-    // Both sources, not just the OS flag — otherwise the Reduce motion toggle
-    // is the one control in the app that ignores itself.
-    final reduce = reduceMotionEnabled(context, ref);
-    return AnimatedContainer(
-      duration: reduce ? Duration.zero : MotionPreset.settle.duration,
-      curve: MotionPreset.settle.curve,
-      width: 48,
-      height: 28,
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: value ? t.accent : t.surfaceAlt,
-        borderRadius: Radii.pillBR,
-        border: value ? null : Border.all(color: t.border),
-      ),
-      child: AnimatedAlign(
-        duration: reduce ? Duration.zero : MotionPreset.settle.duration,
-        curve: MotionPreset.settle.curve,
-        alignment: value ? Alignment.centerRight : Alignment.centerLeft,
-        child: Container(
-          width: value ? 22 : 20,
-          height: value ? 22 : 20,
-          decoration: BoxDecoration(
-            color: value ? t.onAccent : t.textFaint,
-            shape: BoxShape.circle,
-          ),
-        ),
-      ),
+    final Widget semantic = Semantics(
+      toggled: value,
+      enabled: enabled,
+      label: title,
+      child: row,
     );
+    return enabled ? semantic : Opacity(opacity: 0.45, child: semantic);
   }
 }

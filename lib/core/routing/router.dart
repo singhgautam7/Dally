@@ -14,12 +14,11 @@ import '../../features/shell/theme_picker/theme_picker_screen.dart';
 import '../../features/shell/welcome/welcome_screen.dart';
 import '../app_providers.dart';
 import '../game/game_registry.dart';
+import '../motion/route_styles.dart';
 import 'routes.dart';
 
-/// The app router. First launch lands on Welcome (once), then Home. Stats,
-/// Settings, About and the Theme picker are pushed screens. Each game routes
-/// Home → Setup → Play, resolved from the registry by id so no game is
-/// referenced here directly.
+/// App router driving first-launch Welcome, Home, pushed utility screens,
+/// and registry-resolved game setup/play routes with motion-level transitions.
 final routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     initialLocation: Routes.home,
@@ -33,66 +32,113 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(
         path: Routes.welcome,
-        builder: (context, state) => const WelcomeScreen(),
+        pageBuilder: (context, state) => motionPage(
+          key: state.pageKey,
+          context: context,
+          child: const WelcomeScreen(),
+        ),
       ),
       GoRoute(
         path: Routes.home,
-        builder: (context, state) => const HomeScreen(),
+        pageBuilder: (context, state) => motionPage(
+          key: state.pageKey,
+          context: context,
+          child: const HomeScreen(),
+        ),
       ),
       GoRoute(
         path: Routes.stats,
-        builder: (context, state) => const StatsScreen(),
+        pageBuilder: (context, state) => motionPage(
+          key: state.pageKey,
+          context: context,
+          child: const StatsScreen(),
+        ),
         routes: [
           GoRoute(
             path: 'activity',
-            builder: (context, state) => const ActivityScreen(),
+            pageBuilder: (context, state) => motionPage(
+              key: state.pageKey,
+              context: context,
+              child: const ActivityScreen(),
+            ),
           ),
           GoRoute(
             path: Routes.statsGamePattern,
-            builder: (context, state) =>
-                GameStatsScreen(gameId: state.pathParameters['id']!),
+            pageBuilder: (context, state) => motionPage(
+              key: state.pageKey,
+              context: context,
+              child: GameStatsScreen(gameId: state.pathParameters['id']!),
+            ),
           ),
         ],
       ),
       GoRoute(
         path: Routes.settings,
-        builder: (context, state) => const SettingsScreen(),
+        pageBuilder: (context, state) => motionPage(
+          key: state.pageKey,
+          context: context,
+          child: const SettingsScreen(),
+        ),
       ),
       GoRoute(
         path: Routes.about,
-        builder: (context, state) => const AboutScreen(),
+        pageBuilder: (context, state) => motionPage(
+          key: state.pageKey,
+          context: context,
+          child: const AboutScreen(),
+        ),
       ),
       GoRoute(
         path: Routes.theme,
-        builder: (context, state) => const ThemePickerScreen(),
+        pageBuilder: (context, state) => motionPage(
+          key: state.pageKey,
+          context: context,
+          child: const ThemePickerScreen(),
+        ),
         routes: [
           GoRoute(
             path: Routes.themeCustomPattern,
-            builder: (context, state) => const CustomThemeScreen(),
+            pageBuilder: (context, state) => motionPage(
+              key: state.pageKey,
+              context: context,
+              child: const CustomThemeScreen(),
+            ),
           ),
         ],
       ),
       GoRoute(
         path: Routes.gameSetupPattern,
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           final id = state.pathParameters['id']!;
           final module = ref.read(gameByIdProvider(id));
-          if (module == null) return const ComingSoonScreen(title: 'Game');
-          return _RegistryScreen(builder: (c, r) => module.buildSetupScreen(c, r));
+          final Widget screen = module == null
+              ? const ComingSoonScreen(title: 'Game')
+              : _RegistryScreen(
+                  builder: (c, r) => module.buildSetupScreen(c, r),
+                );
+          return motionPage(
+            key: state.pageKey,
+            context: context,
+            child: screen,
+          );
         },
         routes: [
           GoRoute(
             path: 'play',
-            builder: (context, state) {
+            pageBuilder: (context, state) {
               final id = state.pathParameters['id']!;
               final module = ref.read(gameByIdProvider(id));
-              // Play requires a config passed via `extra` from the setup screen.
               final config = state.extra;
-              if (module == null || config == null) {
-                return const ComingSoonScreen(title: 'Game');
-              }
-              return _RegistryScreen(
-                builder: (c, r) => module.buildPlayScreen(c, r, config as dynamic),
+              final Widget screen = (module == null || config == null)
+                  ? const ComingSoonScreen(title: 'Game')
+                  : _RegistryScreen(
+                      builder: (c, r) =>
+                          module.buildPlayScreen(c, r, config as dynamic),
+                    );
+              return motionPage(
+                key: state.pageKey,
+                context: context,
+                child: screen,
               );
             },
           ),
@@ -102,11 +148,10 @@ final routerProvider = Provider<GoRouter>((ref) {
   );
 });
 
-/// Bridges a registry module's `(BuildContext, WidgetRef)` builder into the
-/// widget tree with a `WidgetRef` in scope.
 class _RegistryScreen extends ConsumerWidget {
   const _RegistryScreen({required this.builder});
-  final Widget Function(BuildContext, WidgetRef) builder;
+
+  final Widget Function(BuildContext context, WidgetRef ref) builder;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => builder(context, ref);

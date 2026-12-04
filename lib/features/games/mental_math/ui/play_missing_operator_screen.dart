@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/app_providers.dart';
 import '../../../../core/game/game_module.dart';
 import '../../../../core/game/session_recorder.dart';
+import '../../../../core/motion/pressable.dart';
 import '../../../../core/services/haptics.dart';
 import '../../../../core/storage/game_session.dart';
 import '../../../../core/theme/dally_tokens.dart';
@@ -44,6 +47,9 @@ class _PlayMissingOperatorScreenState extends ConsumerState<PlayMissingOperatorS
   Color? _feedback;
   bool _erred = false;
   bool _finished = false;
+  bool _locking = false;
+  int _sessionGen = 0;
+  Timer? _advanceTimer;
 
   MathDifficulty get _difficulty => ref.read(mathDifficultyProvider);
 
@@ -56,11 +62,16 @@ class _PlayMissingOperatorScreenState extends ConsumerState<PlayMissingOperatorS
 
   @override
   void dispose() {
+    _sessionGen++;
+    _advanceTimer?.cancel();
     disposeClock();
     super.dispose();
   }
 
   void _start() {
+    _sessionGen++;
+    _advanceTimer?.cancel();
+    _locking = false;
     _session = MathSession(limit: const QuestionLimit(_questions));
     _startedAt = DateTime.now();
     _finished = false;
@@ -78,7 +89,7 @@ class _PlayMissingOperatorScreenState extends ConsumerState<PlayMissingOperatorS
   }
 
   void _pick(MathOp op) {
-    if (_finished || _lockedOut.contains(op)) return;
+    if (_finished || _locking || _lockedOut.contains(op)) return;
     final slot = _chosen.length;
 
     if (op != _puzzle.answer[slot]) {
@@ -98,6 +109,7 @@ class _PlayMissingOperatorScreenState extends ConsumerState<PlayMissingOperatorS
 
     // On Hard both slots must be right before the question resolves.
     if (_chosen.length < _puzzle.slots) return;
+    _locking = true;
 
     _session.answer(
       wasCorrect: !_erred,
@@ -113,8 +125,11 @@ class _PlayMissingOperatorScreenState extends ConsumerState<PlayMissingOperatorS
     final tokens = context.tokens;
     setState(() => _feedback = _erred ? tokens.danger : tokens.success);
 
-    Future<void>.delayed(const Duration(milliseconds: 140), () {
-      if (!mounted) return;
+    final gen = _sessionGen;
+    _advanceTimer?.cancel();
+    _advanceTimer = Timer(const Duration(milliseconds: 140), () {
+      if (!mounted || _sessionGen != gen) return;
+      _locking = false;
       setState(() => _feedback = null);
       if (_session.isOver) {
         _finish();
@@ -256,21 +271,28 @@ class _OpKey extends StatelessWidget {
     final t = context.tokens;
     return Semantics(
       button: true,
+      enabled: !lockedOut,
       label: op.name,
-      child: Material(
-        color: lockedOut ? t.danger.withValues(alpha: 0.18) : t.surfaceAlt,
-        borderRadius: Radii.containerBR,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: lockedOut ? null : onTap,
-          child: SizedBox(
-            height: 66,
-            child: Center(
-              child: Text(op.symbol,
-                  style: DallyType.displayLg.copyWith(
-                    fontSize: 26,
-                    color: lockedOut ? t.danger : t.textPrimary,
-                  )),
+      child: Pressable(
+        kind: PressKind.button,
+        enabled: !lockedOut,
+        restRadius: Radii.container,
+        pressedRadius: 8,
+        builder: (context, radius, _) => Material(
+          color: lockedOut ? t.danger.withValues(alpha: 0.18) : t.surfaceAlt,
+          borderRadius: BorderRadius.circular(radius),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: lockedOut ? null : onTap,
+            child: SizedBox(
+              height: 66,
+              child: Center(
+                child: Text(op.symbol,
+                    style: DallyType.displayLg.copyWith(
+                      fontSize: 26,
+                      color: lockedOut ? t.danger : t.textPrimary,
+                    )),
+              ),
             ),
           ),
         ),

@@ -31,6 +31,8 @@ class _PlayJumperScreenState extends ConsumerState<PlayJumperScreen>
   ArcadeRunState _state = ArcadeRunState.ready;
   DateTime _startedAt = DateTime.now();
   double _best = 0;
+  final ValueNotifier<int> _repaint = ValueNotifier<int>(0);
+  int _lastScore = 0;
 
   @override
   void initState() {
@@ -47,6 +49,7 @@ class _PlayJumperScreenState extends ConsumerState<PlayJumperScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _repaint.dispose();
     super.dispose();
   }
 
@@ -60,11 +63,16 @@ class _PlayJumperScreenState extends ConsumerState<PlayJumperScreen>
   void _ensureCore(Size size) {
     if (_core != null && _arena == size) return;
     _arena = size;
+    if (_core != null && _state == ArcadeRunState.running) {
+      _core!.resize(size.width, size.height);
+      return;
+    }
     _core = JumperCore(
       rng: ref.read(randomProvider),
       arenaWidth: size.width,
       arenaHeight: size.height,
     );
+    _lastScore = _core!.score;
   }
 
   @override
@@ -77,7 +85,13 @@ class _PlayJumperScreenState extends ConsumerState<PlayJumperScreen>
 
   @override
   void onLoopFrame() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    _repaint.value++;
+    final s = _core?.score ?? 0;
+    if (s != _lastScore) {
+      _lastScore = s;
+      setState(() {});
+    }
   }
 
   void _end() {
@@ -99,6 +113,7 @@ class _PlayJumperScreenState extends ConsumerState<PlayJumperScreen>
 
   void _startRun() {
     _core!.reset();
+    _lastScore = 0;
     resetLoop();
     _startedAt = DateTime.now();
     setState(() => _state = ArcadeRunState.running);
@@ -147,25 +162,27 @@ class _PlayJumperScreenState extends ConsumerState<PlayJumperScreen>
         return Stack(
           children: [
             Positioned.fill(
-              child: CustomPaint(
-                painter: JumperPainter(
-                  core: _core!,
-                  style: style,
-                  character: character,
-                  accent: t.accent,
-                  ink: t.textPrimary,
-                  border: t.border,
-                  bestHeight: _best * 10,
+              child: ValueListenableBuilder<int>(
+                valueListenable: _repaint,
+                builder: (_, _, _) => CustomPaint(
+                  painter: JumperPainter(
+                    core: _core!,
+                    style: style,
+                    character: character,
+                    accent: t.accent,
+                    ink: t.textPrimary,
+                    border: t.border,
+                    bestHeight: _best * 10,
+                  ),
                 ),
               ),
             ),
-            // The arena is the control surface: left half, right half.
+            // Raw pointer surface across the whole arena so holding & dragging
+            // on large tablets never gets cancelled by tap-slop or long-press.
             Positioned.fill(
-              child: Row(
-                children: [
-                  Expanded(child: _SteerPad(onDown: () => _steer(-1), onUp: () => _steer(0))),
-                  Expanded(child: _SteerPad(onDown: () => _steer(1), onUp: () => _steer(0))),
-                ],
+              child: _SteerSurface(
+                width: size.width,
+                onSteer: _steer,
               ),
             ),
           ],
@@ -175,19 +192,48 @@ class _PlayJumperScreenState extends ConsumerState<PlayJumperScreen>
   }
 }
 
-class _SteerPad extends StatelessWidget {
-  const _SteerPad({required this.onDown, required this.onUp});
-  final VoidCallback onDown;
-  final VoidCallback onUp;
+class _SteerSurface extends StatefulWidget {
+  const _SteerSurface({required this.width, required this.onSteer});
+  final double width;
+  final ValueChanged<int> onSteer;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
+  State<_SteerSurface> createState() => _SteerSurfaceState();
+}
+
+class _SteerSurfaceState extends State<_SteerSurface> {
+  final Map<int, double> _pointers = {};
+
+  void _sync() {
+    if (_pointers.isEmpty) {
+      widget.onSteer(0);
+      return;
+    }
+    final dx = _pointers.values.last;
+    widget.onSteer(dx < widget.width / 2 ? -1 : 1);
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
         behavior: HitTestBehavior.opaque,
-        onTapDown: (_) => onDown(),
-        onTapUp: (_) => onUp(),
-        onTapCancel: onUp,
-        onLongPressStart: (_) => onDown(),
-        onLongPressEnd: (_) => onUp(),
+        onPointerDown: (e) {
+          _pointers[e.pointer] = e.localPosition.dx;
+          _sync();
+        },
+        onPointerMove: (e) {
+          if (_pointers.containsKey(e.pointer)) {
+            _pointers[e.pointer] = e.localPosition.dx;
+            _sync();
+          }
+        },
+        onPointerUp: (e) {
+          _pointers.remove(e.pointer);
+          _sync();
+        },
+        onPointerCancel: (e) {
+          _pointers.remove(e.pointer);
+          _sync();
+        },
       );
 }
 

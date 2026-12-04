@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../game/game_module.dart';
+import '../motion/pressable.dart';
 import '../services/haptics.dart';
 import '../theme/dally_tokens.dart';
 import '../theme/spacing.dart';
@@ -222,19 +223,23 @@ class _StyleCard extends StatelessWidget {
       button: true,
       selected: selected,
       label: option.label,
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(Insets.s2 + 2),
-          decoration: BoxDecoration(
-            color: t.surfaceAlt,
+      child: Pressable(
+        kind: PressKind.card,
+        child: Material(
+          color: t.surfaceAlt,
+          shape: RoundedRectangleBorder(
             borderRadius: Radii.containerBR,
-            border: Border.all(
+            side: BorderSide(
               color: selected ? t.accent : t.border,
               width: selected ? 2 : 1,
             ),
           ),
-          child: Column(
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(Insets.s2 + 2),
+              child: Column(
             children: [
               Expanded(
                 child: Container(
@@ -274,6 +279,8 @@ class _StyleCard extends StatelessWidget {
             ],
           ),
         ),
+      ),
+      ),
       ),
     );
   }

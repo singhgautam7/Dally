@@ -77,8 +77,8 @@ class UpdraftCore {
   /// have. Set from the screen when the style changes; it never affects
   /// generation, so a seeded run is the same run in every style.
   UpdraftToken token;
-  final double arenaWidth;
-  final double arenaHeight;
+  double arenaWidth;
+  double arenaHeight;
 
   /// The box every token style is drawn inside. The *silhouette* within it is
   /// what collides, so a dart is not punished for corners it does not have —
@@ -169,6 +169,30 @@ class UpdraftCore {
     _sinceSpawn = 0;
     _spawned = 0;
     _spawn();
+  }
+
+  /// Preserves an active run across window or orientation resizes.
+  void resize(double width, double height) {
+    if (width <= 0 || height <= 0) return;
+    final oldScale = scale;
+    final oldW = arenaWidth > 0 ? arenaWidth : width;
+    final oldH = arenaHeight > 0 ? arenaHeight : height;
+    final sx = width / oldW;
+    final sy = height / oldH;
+    arenaWidth = width;
+    arenaHeight = height;
+    final sRatio = oldScale > 0 ? scale / oldScale : 1.0;
+    y *= sy;
+    velocity *= sRatio;
+    for (var i = 0; i < pillars.length; i++) {
+      final p = pillars[i];
+      pillars[i] = Pillar(
+        x: p.x * sx,
+        openTop: p.openTop * sy,
+        openBottom: p.openBottom * sy,
+        placement: p.placement,
+      )..scored = p.scored;
+    }
   }
 
   /// One upward beat. It always clears a full gap from the bottom of one, which

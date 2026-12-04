@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/app_providers.dart';
 import '../../../core/game/game_module.dart';
 import '../../../core/game/game_registry.dart';
+import '../../../core/motion/pressable.dart';
 import '../../../core/routing/routes.dart';
 import '../../../core/storage/game_session.dart';
 import '../../../core/storage/history_repository.dart';
@@ -14,9 +15,9 @@ import '../../../core/theme/spacing.dart';
 import '../../../core/theme/type_scale.dart';
 import '../../../core/util/format.dart';
 import '../../../core/widgets/dally_empty_state.dart';
+import '../../../core/widgets/floating_header.dart';
 import '../../../core/widgets/game_glyph.dart';
 import '../../../core/widgets/primary_pill.dart';
-import '../../../core/widgets/shell_header.dart';
 import 'stats_widgets.dart';
 
 /// Stats level 1 — the overview. Everything here reads the rolled-up
@@ -42,60 +43,55 @@ class StatsScreen extends ConsumerWidget {
           (m, aggregates[m.id]!),
     ]..sort((a, b) => b.$2.sessions.compareTo(a.$2.sessions));
 
-    return Scaffold(
-      backgroundColor: t.bg,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(Insets.s4 + 2, Insets.s2, Insets.s4 + 2, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const ShellHeader(title: 'Stats'),
-              const Gap(Insets.s4),
-              Expanded(
-                child: totalSessions == 0
-                    ? DallyEmptyState(
-                        icon: Icons.bar_chart_rounded,
-                        title: 'No stats yet',
-                        message: 'Play a game and your bests, streaks and history show up here.',
-                        actionLabel: 'Pick a game',
-                        onAction: () => context.pop(),
-                      )
-                    : ListView(
-                        physics: const BouncingScrollPhysics(),
-                        children: [
-                          _HeroCard(history: history),
-                          const Gap(Insets.s5),
-                          _ThisWeek(history: history),
-                          const Gap(Insets.s5),
-                          PrimaryPill.secondary(
-                            label: 'View activity history',
-                            onPressed: () => context.push(Routes.statsActivity),
-                          ),
-                          const Gap(Insets.s6),
-                          Text('BY GAME',
-                              style: DallyType.label.copyWith(
-                                  fontSize: 10, letterSpacing: 1.4, color: t.textFaint)),
-                          const Gap(Insets.s2),
-                          for (final (module, agg) in played.take(6))
-                            _ByGameRow(module: module, agg: agg),
-                          if (played.length > 6)
-                            Padding(
-                              padding: const EdgeInsets.only(top: Insets.s3),
-                              child: Text(
-                                '${played.length - 6} more game${played.length - 6 == 1 ? '' : 's'}',
-                                style: DallyType.body
-                                    .copyWith(fontSize: 13, color: t.textFaint),
-                              ),
-                            ),
-                          const Gap(Insets.s6),
-                        ],
-                      ),
+    return FloatingHeaderScaffold(
+      title: 'Stats',
+      child: totalSessions == 0
+          ? Padding(
+              padding: const EdgeInsets.only(top: 58),
+              child: DallyEmptyState(
+                icon: Icons.bar_chart_rounded,
+                title: 'No stats yet',
+                message: 'Play a game and your bests, streaks and history show up here.',
+                actionLabel: 'Pick a game',
+                onAction: () => context.pop(),
               ),
-            ],
-          ),
-        ),
-      ),
+            )
+          : ListView(
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(
+                Insets.s4 + 2,
+                66,
+                Insets.s4 + 2,
+                0,
+              ),
+              children: [
+                _HeroCard(history: history),
+                const Gap(Insets.s5),
+                _ThisWeek(history: history),
+                const Gap(Insets.s5),
+                PrimaryPill.secondary(
+                  label: 'View activity history',
+                  onPressed: () => context.push(Routes.statsActivity),
+                ),
+                const Gap(Insets.s6),
+                Text('BY GAME',
+                    style: DallyType.label.copyWith(
+                        fontSize: 10, letterSpacing: 1.4, color: t.textFaint)),
+                const Gap(Insets.s2),
+                for (final (module, agg) in played.take(6))
+                  _ByGameRow(module: module, agg: agg),
+                if (played.length > 6)
+                  Padding(
+                    padding: const EdgeInsets.only(top: Insets.s3),
+                    child: Text(
+                      '${played.length - 6} more game${played.length - 6 == 1 ? '' : 's'}',
+                      style: DallyType.body
+                          .copyWith(fontSize: 13, color: t.textFaint),
+                    ),
+                  ),
+                const Gap(Insets.s6),
+              ],
+            ),
     );
   }
 }
@@ -189,28 +185,34 @@ class _ByGameRow extends StatelessWidget {
     final t = context.tokens;
     final summary = module.statSummary(agg) ??
         '${agg.sessions} game${agg.sessions == 1 ? '' : 's'}';
-    return InkWell(
-      onTap: () => context.push(Routes.statsGame(module.id)),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: Insets.s3),
-        child: Row(
-          children: [
-            SizedBox(width: 28, child: GameGlyph(asset: module.id, size: 22)),
-            const Gap.h(Insets.s3),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(module.title,
-                      style: DallyType.bodyStrong.copyWith(fontSize: 15, color: t.textPrimary)),
-                  const SizedBox(height: 2),
-                  Text(summary,
-                      style: DallyType.monoSm.copyWith(fontSize: 11, color: t.textFaint)),
-                ],
-              ),
+    return Pressable(
+      kind: PressKind.row,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => context.push(Routes.statsGame(module.id)),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: Insets.s3),
+            child: Row(
+              children: [
+                SizedBox(width: 28, child: GameGlyph(asset: module.id, size: 22)),
+                const Gap.h(Insets.s3),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(module.title,
+                          style: DallyType.bodyStrong.copyWith(fontSize: 15, color: t.textPrimary)),
+                      const SizedBox(height: 2),
+                      Text(summary,
+                          style: DallyType.monoSm.copyWith(fontSize: 11, color: t.textFaint)),
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_right_rounded, size: 18, color: t.textFaint),
+              ],
             ),
-            Icon(Icons.chevron_right_rounded, size: 18, color: t.textFaint),
-          ],
+          ),
         ),
       ),
     );

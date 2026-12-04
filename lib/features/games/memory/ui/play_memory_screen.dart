@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -45,6 +46,8 @@ class _PlayMemoryScreenState extends ConsumerState<PlayMemoryScreen>
   /// The pair the last flip resolved — the only two cards that pop on a match
   /// or shake on a miss. Everything else on the board stays still.
   List<int> _pair = const [];
+  Timer? _missTimer;
+  int _roundGen = 0;
 
   @override
   bool get motionReduced => _reduceMotion;
@@ -71,6 +74,7 @@ class _PlayMemoryScreenState extends ConsumerState<PlayMemoryScreen>
 
   @override
   void dispose() {
+    _missTimer?.cancel();
     disposeClock();
     super.dispose();
   }
@@ -92,8 +96,10 @@ class _PlayMemoryScreenState extends ConsumerState<PlayMemoryScreen>
       case FlipKind.miss:
         _pair = [outcome.a!, outcome.b!];
         play(MotionPreset.shake);
-        Future.delayed(const Duration(milliseconds: 650), () {
-          if (!mounted) return;
+        _missTimer?.cancel();
+        final gen = _roundGen;
+        _missTimer = Timer(const Duration(milliseconds: 650), () {
+          if (!mounted || _roundGen != gen) return;
           _game.resolveMiss(outcome.a!, outcome.b!);
           _pair = const [];
           setState(() {});
@@ -125,6 +131,8 @@ class _PlayMemoryScreenState extends ConsumerState<PlayMemoryScreen>
   }
 
   void _restart() {
+    _missTimer?.cancel();
+    _roundGen++;
     setState(() {
       _game.reset();
       _done = false;
@@ -235,7 +243,7 @@ class _Board extends StatelessWidget {
     final rows = game.rows;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final gap = constraints.maxWidth * 0.03;
+        final gap = math.min(constraints.maxWidth, constraints.maxHeight) * 0.03;
         // Fit the (portrait) grid within both axes: cards are aspect 0.82.
         final cellByW = (constraints.maxWidth - (cols - 1) * gap) / cols;
         final cellByH = ((constraints.maxHeight - (rows - 1) * gap) / rows) * 0.82;

@@ -85,6 +85,10 @@ class _PlayLudoScreenState extends ConsumerState<PlayLudoScreen>
   /// what everyone else got.
   late List<int?> _lastFace;
 
+  bool _paused = false;
+  int _gen = 0;
+  Completer<void>? _pendingRoll;
+
   @override
   bool get motionReduced => _reduceMotion;
   bool _reduceMotion = false;
@@ -105,12 +109,23 @@ class _PlayLudoScreenState extends ConsumerState<PlayLudoScreen>
 
   @override
   void dispose() {
+    _gen++;
     _rollTimer?.cancel();
+    if (_pendingRoll != null && !_pendingRoll!.isCompleted) {
+      _pendingRoll!.complete();
+    }
     disposeClock();
     super.dispose();
   }
 
   void _reset() {
+    _gen++;
+    _paused = false;
+    _rollTimer?.cancel();
+    if (_pendingRoll != null && !_pendingRoll!.isCompleted) {
+      _pendingRoll!.complete();
+    }
+    _pendingRoll = null;
     _game = LudoGame(
       playerCount: widget.config.playerCount,
       rules: widget.config.rules,
@@ -122,7 +137,6 @@ class _PlayLudoScreenState extends ConsumerState<PlayLudoScreen>
     _hopping = null;
     _returning = const [];
     _returningFrom = null;
-    _rollTimer?.cancel();
     _rollingSeat = -1;
     _poppedBadge = null;
     _lastFace = List<int?>.filled(widget.config.playerCount, null);
@@ -135,6 +149,7 @@ class _PlayLudoScreenState extends ConsumerState<PlayLudoScreen>
 
   Future<void> _roll() async {
     if (!_canRoll) return;
+    final gen = _gen;
     final mover = _game.current;
     final face = _game.roll(ref.read(randomProvider));
     Haptics.selection(ref);
@@ -145,8 +160,12 @@ class _PlayLudoScreenState extends ConsumerState<PlayLudoScreen>
 
     _rollTimer?.cancel();
     final settled = Completer<void>();
+    _pendingRoll = settled;
     _rollTimer = Timer(motionReduced ? Duration.zero : PlayLudoScreen.rollSpin, () {
-      if (!mounted) return;
+      if (!mounted || _gen != gen) {
+        if (!settled.isCompleted) settled.complete();
+        return;
+      }
       final forced = _game.forcedMove;
       setState(() {
         _rollingSeat = -1;
@@ -159,10 +178,10 @@ class _PlayLudoScreenState extends ConsumerState<PlayLudoScreen>
           _strip = 'Rolled $face — pick a token';
         }
       });
-      settled.complete();
+      if (!settled.isCompleted) settled.complete();
     });
     await settled.future;
-    if (!mounted) return;
+    if (!mounted || _gen != gen) return;
     // Exactly one token can use the roll: there is no decision to make, so it
     // plays itself rather than asking for a tap that can only mean one thing.
     final forced = _game.forcedMove;
@@ -273,9 +292,9 @@ class _PlayLudoScreenState extends ConsumerState<PlayLudoScreen>
 
   /// Keeps the movable-token highlight breathing while a tap is awaited.
   void _pulseIfWaiting() {
-    if (!mounted || !_game.awaitingMove || motionReduced) return;
+    if (!mounted || _paused || !_game.awaitingMove || motionReduced) return;
     play(MotionPreset.pulse).then((_) {
-      if (mounted) _pulseIfWaiting();
+      if (mounted && !_paused) _pulseIfWaiting();
     });
   }
 
@@ -300,6 +319,8 @@ class _PlayLudoScreenState extends ConsumerState<PlayLudoScreen>
   Future<void> _openPause() async {
     final wasRunning = clockRunning;
     stopClock();
+    stopMotion();
+    _paused = true;
     final result = await showPauseSheet(
       context,
       ref,
@@ -324,6 +345,7 @@ class _PlayLudoScreenState extends ConsumerState<PlayLudoScreen>
       ],
     );
     if (!mounted) return;
+    _paused = false;
     switch (result) {
       case PauseResult.restart:
         setState(_reset);
@@ -332,6 +354,7 @@ class _PlayLudoScreenState extends ConsumerState<PlayLudoScreen>
       case PauseResult.resume:
       case null:
         if (wasRunning && !_game.isFinished) startClock();
+        _pulseIfWaiting();
     }
   }
 
@@ -439,22 +462,20 @@ class _PlayLudoScreenState extends ConsumerState<PlayLudoScreen>
     final tokenStyle = tokenStyleFromId(styleIdFor(ref, _module));
 
     // Seats sit at the screen corner matching their yard: 0 top-left,
-    // 1 top-right, 2 bottom-right, 3 bottom-left.
+    // 1 top-right, 2 bottom-right, 3 bottom-left. On wide landscape viewports,
+    // flank the board left/right so the board claims full vertical height.
     Widget? seat(int i) => _seatMarker(i, perSeatDice: perSeatDice);
+    final view = MediaQuery.sizeOf(context);
+    final wideLandscape = view.width > view.height * 1.25;
 
     return GameScaffold(
       onOverflow: _openPause,
       ended: finished,
       progressSaved: false,
-      statusBar: LudoSeatRow(left: seat(0), right: seat(1)),
+      statusBar: wideLandscape ? const SizedBox.shrink() : LudoSeatRow(left: seat(0), right: seat(1)),
       board: LayoutBuilder(
         builder: (context, constraints) {
-          final side = math.min(constraints.maxWidth, constraints.maxHeight);
-          // Fill the slot and centre the square in it, so the slack splits
-          // evenly: the same air above the board as below it.
-          return SizedBox.expand(
-            child: Center(
-              child: SizedBox.square(
+          Widget painterBoard(double side) => SizedBox.square(
                 dimension: side,
                 child: GestureDetector(
                   onTapUp: (d) => _tapBoard(d.localPosition, side),
@@ -482,7 +503,64 @@ class _PlayLudoScreenState extends ConsumerState<PlayLudoScreen>
                     ),
                   ),
                 ),
-              ),
+              );
+          if (wideLandscape) {
+            final side = math.min(constraints.maxHeight, constraints.maxWidth * 0.62);
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (_, sideC) => SingleChildScrollView(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(minHeight: sideC.maxHeight),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (seat(0) != null) seat(0)! else const SizedBox.shrink(),
+                            if (widget.config.playerCount > 3 && seat(3) != null)
+                              seat(3)!
+                            else
+                              const SizedBox.shrink(),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const Gap.h(Insets.s3),
+                Center(child: painterBoard(side)),
+                const Gap.h(Insets.s3),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (_, sideC) => SingleChildScrollView(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(minHeight: sideC.maxHeight),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (seat(1) != null) seat(1)! else const SizedBox.shrink(),
+                            if (widget.config.playerCount > 2 && seat(2) != null)
+                              seat(2)!
+                            else
+                              const SizedBox.shrink(),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          }
+          final side = math.min(constraints.maxWidth, constraints.maxHeight);
+          // Fill the slot and centre the square in it, so the slack splits
+          // evenly: the same air above the board as below it.
+          return SizedBox.expand(
+            child: Center(
+              child: painterBoard(side),
             ),
           );
         },
@@ -496,10 +574,10 @@ class _PlayLudoScreenState extends ConsumerState<PlayLudoScreen>
         children: [
           // Matches the gap the scaffold puts above the board, so the board
           // sits with the same air on both sides of it.
-          const Gap(Insets.s6),
+          Gap(wideLandscape ? Insets.s3 : Insets.s6),
           // The other two corners. Nothing is drawn when neither seat is taken,
           // so a two-player game keeps the space for the board.
-          if (widget.config.playerCount > 2)
+          if (!wideLandscape && widget.config.playerCount > 2)
             Padding(
               padding: const EdgeInsets.only(bottom: Insets.s3),
               child: LudoSeatRow(left: seat(3), right: seat(2)),

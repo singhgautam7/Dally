@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/dally_tokens.dart';
 import '../../../../core/theme/type_scale.dart';
+import '../../../../core/util/glyph_cache.dart';
 import 'coin_logic.dart';
 
 /// The four coin styles. A style changes the disc's geometry only — the letter
@@ -116,21 +117,17 @@ class CoinPainter extends CustomPainter {
   }
 
   void _letter(Canvas canvas, Size size, Color color, double fontSize) {
-    final painter = TextPainter(
-      text: TextSpan(
-        text: face == CoinFace.heads ? 'H' : 'T',
-        style: DallyType.displayLg.copyWith(
-          fontSize: fontSize,
-          height: 1,
-          color: color,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    painter.paint(
+    GlyphCache.paint(
       canvas,
-      Offset((size.width - painter.width) / 2, (size.height - painter.height) / 2),
+      Offset(size.width / 2, size.height / 2),
+      face == CoinFace.heads ? 'H' : 'T',
+      DallyType.displayLg.copyWith(
+        fontSize: fontSize,
+        height: 1,
+        color: color,
+        fontWeight: FontWeight.w600,
+      ),
+      centred: true,
     );
   }
 
@@ -139,7 +136,10 @@ class CoinPainter extends CustomPainter {
       old.face != face ||
       old.style != style ||
       old.squash != squash ||
-      old.accent != accent;
+      old.accent != accent ||
+      old.border != border ||
+      old.bg != bg ||
+      old.onAccent != onAccent;
 }
 
 /// A small static coin for the style picker and the batch grid.

@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/app_providers.dart';
@@ -93,9 +94,17 @@ class _PlaySandScreenState extends ConsumerState<PlaySandScreen>
     _cell = grain.cellDp;
     final cols = (size.width / _cell).floor().clamp(8, 4096);
     final rows = (size.height / _cell).floor().clamp(8, 4096);
-    _grid = SandGrid(cols: cols, rows: rows, rng: ref.read(randomProvider));
-    _revision.value++;
-    _syncLoop();
+    final next = SandGrid(cols: cols, rows: rows, rng: ref.read(randomProvider));
+    final prev = _grid;
+    if (prev != null) {
+      next.copyFrom(prev);
+    }
+    _grid = next;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _revision.value++;
+      _syncLoop();
+    });
   }
 
   @override
@@ -105,6 +114,7 @@ class _PlaySandScreenState extends ConsumerState<PlaySandScreen>
       if (_undoLeft <= 0) {
         _clearedCells = null;
         _clearedAges = null;
+        if (mounted) setState(() {});
         if (!_running) stopLoop();
       }
     }

@@ -175,6 +175,8 @@ class SnakePainter extends CustomPainter {
       old.headPop != headPop ||
       old.dead != dead ||
       old.style != style ||
+      old.snakeColor != snakeColor ||
+      old.foodColor != foodColor ||
       old.game.snake.length != game.snake.length ||
       old.game.head != game.head ||
       old.game.prevTail != game.prevTail ||

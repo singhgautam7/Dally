@@ -4,6 +4,9 @@ import '../../core/theme/dally_tokens.dart';
 import '../../core/theme/materials.dart';
 import '../../core/theme/spacing.dart';
 import '../../core/theme/type_scale.dart';
+import '../../core/widgets/app_button.dart';
+import '../../core/widgets/app_icon_button.dart';
+import '../../core/widgets/chips.dart';
 import '../../core/widgets/segmented_selector.dart';
 
 /// The control bar never stretches into a toolbar: above this it centres and a
@@ -81,9 +84,10 @@ class ToyControlBar extends StatelessWidget {
         ];
         final action = _ToyTextButton(label: actionLabel, onTap: onAction);
 
-        // Only at the very narrowest widths does the bar wrap; everywhere else
-        // it is one row parked on the edge.
-        if (constraints.maxWidth < 320) {
+        // Stack controls above speed strip whenever horizontal width is tight
+        // (e.g. 320dp or 360dp with Step visible) so speed options stay readable.
+        final wrapBreakpoint = onStep != null ? 390.0 : 350.0;
+        if (constraints.maxWidth < wrapBreakpoint) {
           return Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -124,28 +128,14 @@ class _ToyIconButton extends StatelessWidget {
   final bool accent;
 
   @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    return Semantics(
-      button: true,
-      label: semanticLabel,
-      child: GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: Container(
-          width: 44,
-          height: 40,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: accent ? t.accent : t.surface,
-            borderRadius: Radii.cellBR,
-            border: accent ? null : Border.all(color: t.border),
-          ),
-          child: Icon(icon, size: 20, color: accent ? t.onAccent : t.textPrimary),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => AppIconButton(
+        icon: icon,
+        semanticLabel: semanticLabel,
+        kind: accent ? AppIconButtonKind.filled : AppIconButtonKind.surface,
+        visualSize: 44,
+        glyphSize: 20,
+        onPressed: onTap,
+      );
 }
 
 class _ToyTextButton extends StatelessWidget {
@@ -155,27 +145,13 @@ class _ToyTextButton extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    return Semantics(
-      button: true,
-      child: GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: Container(
-          height: 40,
-          padding: const EdgeInsets.symmetric(horizontal: Insets.s3),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            borderRadius: Radii.cellBR,
-            border: Border.all(color: t.border),
-          ),
-          child: Text(label,
-              style: DallyType.label.copyWith(fontSize: 12, color: t.textMuted)),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => AppButton(
+        label: label,
+        kind: AppButtonKind.outline,
+        compact: true,
+        fullWidth: false,
+        onPressed: onTap,
+      );
 }
 
 /// The material strip: one scrollable row of swatch chips. The **only** place a
@@ -211,8 +187,9 @@ class ToyMaterialStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final h = MediaQuery.textScalerOf(context).scale(40).clamp(40.0, 64.0);
     return SizedBox(
-      height: 40,
+      height: h,
       child: ListView(
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
@@ -258,42 +235,19 @@ class _Chip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return Semantics(
-      button: true,
+    return PillChip(
+      label: label,
       selected: selected,
-      child: GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: Insets.s3),
-          decoration: BoxDecoration(
-            color: t.surface,
-            borderRadius: Radii.cellBR,
-            border: Border.all(
-              color: selected ? t.accent : t.border,
-              width: selected ? 1.5 : 1,
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 12,
-                height: 12,
-                decoration: BoxDecoration(
-                  color: swatch,
-                  borderRadius: BorderRadius.circular(2),
-                  border: swatch == null ? Border.all(color: t.textFaint) : null,
-                ),
-              ),
-              const Gap.h(Insets.s2),
-              Text(label,
-                  style: DallyType.label.copyWith(
-                    fontSize: 12,
-                    color: selected ? t.textPrimary : t.textMuted,
-                  )),
-            ],
-          ),
+      showCloseWhenSelected: false,
+      onTap: onTap,
+      minHeight: 38,
+      leading: Container(
+        width: 12,
+        height: 12,
+        decoration: BoxDecoration(
+          color: swatch,
+          borderRadius: BorderRadius.circular(2),
+          border: swatch == null ? Border.all(color: t.textFaint) : null,
         ),
       ),
     );
@@ -313,8 +267,8 @@ class ToyUndoSnack extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     return Container(
-      height: 40,
-      padding: const EdgeInsets.symmetric(horizontal: Insets.s3),
+      height: 44,
+      padding: const EdgeInsets.only(left: Insets.s3, right: Insets.s1),
       decoration: BoxDecoration(
         color: t.surface,
         borderRadius: Radii.cellBR,
@@ -326,17 +280,12 @@ class ToyUndoSnack extends StatelessWidget {
             child: Text(message,
                 style: DallyType.body.copyWith(fontSize: 13, color: t.textMuted)),
           ),
-          Semantics(
-            button: true,
-            child: GestureDetector(
-              onTap: onUndo,
-              behavior: HitTestBehavior.opaque,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: Insets.s2),
-                child: Text('Undo',
-                    style: DallyType.label.copyWith(fontSize: 12, color: t.accent)),
-              ),
-            ),
+          AppButton(
+            label: 'Undo',
+            kind: AppButtonKind.text,
+            fullWidth: false,
+            compact: true,
+            onPressed: onUndo,
           ),
         ],
       ),

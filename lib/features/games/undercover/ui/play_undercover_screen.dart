@@ -5,11 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/app_providers.dart';
 import '../../../../core/game/how_to_launcher.dart';
 import '../../../../core/game/session_recorder.dart';
+import '../../../../core/motion/pressable.dart';
 import '../../../../core/services/haptics.dart';
 import '../../../../core/storage/game_session.dart';
 import '../../../../core/theme/dally_tokens.dart';
 import '../../../../core/theme/motion.dart';
 import '../../../../core/theme/spacing.dart';
+import '../../../../core/widgets/fields.dart';
 import '../../../../core/theme/type_scale.dart';
 import '../../../../core/widgets/game_exit.dart';
 import '../../../../core/widgets/pause_sheet.dart';
@@ -387,28 +389,40 @@ class _PlayUndercoverScreenState extends ConsumerState<PlayUndercoverScreen>
     return _Stage(
       caption: '${p.name.toUpperCase()} · $_dealCaption',
       children: [
-        GestureDetector(
-          onTap: () => setState(() => _phase = _Phase.revealed),
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 56, horizontal: 24),
-            decoration: BoxDecoration(
+        Semantics(
+          button: true,
+          label: 'Reveal word card',
+          child: Pressable(
+            kind: PressKind.card,
+            child: Material(
               color: t.surfaceAlt,
-              borderRadius: Radii.containerBR,
-              border: Border.all(color: t.border),
-            ),
-            child: Column(
-              children: [
-                Icon(Icons.visibility_off_rounded, size: 34, color: t.textFaint),
-                const Gap(Insets.s4),
-                Text('Your word is under here',
-                    textAlign: TextAlign.center,
-                    style: DallyType.bodyStrong.copyWith(fontSize: 20, color: t.textPrimary)),
-                const Gap(Insets.s2),
-                Text('Tap the card to reveal',
-                    textAlign: TextAlign.center,
-                    style: DallyType.body.copyWith(fontSize: 14, height: 1.5, color: t.textFaint)),
-              ],
+              shape: RoundedRectangleBorder(
+                borderRadius: Radii.containerBR,
+                side: BorderSide(color: t.border),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => setState(() => _phase = _Phase.revealed),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 56, horizontal: 24),
+                    child: Column(
+                      children: [
+                        Icon(Icons.visibility_off_rounded, size: 34, color: t.textFaint),
+                        const Gap(Insets.s4),
+                        Text('Your word is under here',
+                            textAlign: TextAlign.center,
+                            style: DallyType.bodyStrong.copyWith(fontSize: 20, color: t.textPrimary)),
+                        const Gap(Insets.s2),
+                        Text('Tap the card to reveal',
+                            textAlign: TextAlign.center,
+                            style: DallyType.body.copyWith(fontSize: 14, height: 1.5, color: t.textFaint)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
         ),
@@ -423,26 +437,35 @@ class _PlayUndercoverScreenState extends ConsumerState<PlayUndercoverScreen>
     return _Stage(
       caption: '${p.name.toUpperCase()} · $_dealCaption',
       children: [
-        GestureDetector(
-          // Tap again to hide — the same gesture that revealed it.
-          onTap: () => setState(() => _phase = _Phase.covered),
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(Insets.s5),
-            decoration: BoxDecoration(
+        Semantics(
+          button: true,
+          label: 'Hide word card',
+          child: Pressable(
+            kind: PressKind.card,
+            child: Material(
               color: t.surfaceAlt,
-              borderRadius: Radii.containerBR,
-              border: Border.all(color: word == null ? t.accent : t.border,
-                  width: word == null ? 2 : 1),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _label(t, 'Your word'),
-                const Gap(Insets.s2),
-                if (word != null) ...[
-                  Text(word,
-                      style: DallyType.monoLg
+              shape: RoundedRectangleBorder(
+                borderRadius: Radii.containerBR,
+                side: BorderSide(
+                  color: word == null ? t.accent : t.border,
+                  width: word == null ? 2 : 1,
+                ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => setState(() => _phase = _Phase.covered),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: Padding(
+                    padding: const EdgeInsets.all(Insets.s5),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _label(t, 'Your word'),
+                        const Gap(Insets.s2),
+                        if (word != null) ...[
+                          Text(word,
+                              style: DallyType.monoLg
                           .copyWith(fontSize: 34, letterSpacing: -0.5, color: t.accent)),
                   const Gap(Insets.s3),
                   Text('Describe it in one word when your turn comes. Do not say the word itself.',
@@ -456,7 +479,11 @@ class _PlayUndercoverScreenState extends ConsumerState<PlayUndercoverScreen>
                       style: DallyType.body
                           .copyWith(fontSize: 14, height: 1.5, color: t.textMuted)),
                 ],
-              ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
         ),
@@ -729,32 +756,15 @@ class _PlayUndercoverScreenState extends ConsumerState<PlayUndercoverScreen>
             textAlign: TextAlign.center,
             style: DallyType.body.copyWith(fontSize: 14, height: 1.5, color: t.textMuted)),
         const Gap(Insets.s5),
-        TextField(
+        LabelledField(
           controller: _guess,
           autofocus: true,
           textAlign: TextAlign.center,
           textCapitalization: TextCapitalization.words,
           onChanged: (_) => setState(() {}),
           onSubmitted: (_) => _guess.text.trim().isEmpty ? null : _lockInGuess(),
+          hintText: 'Your guess',
           style: DallyType.monoLg.copyWith(fontSize: 28, color: t.textPrimary),
-          decoration: InputDecoration(
-            hintText: 'Your guess',
-            hintStyle: DallyType.monoLg.copyWith(fontSize: 28, color: t.textFaint),
-            filled: true,
-            fillColor: t.surfaceAlt,
-            border: OutlineInputBorder(
-              borderRadius: Radii.containerBR,
-              borderSide: BorderSide(color: t.border),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: Radii.containerBR,
-              borderSide: BorderSide(color: t.border),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: Radii.containerBR,
-              borderSide: BorderSide(color: t.accent, width: 2),
-            ),
-          ),
         ),
         const Gap(Insets.s3),
         Text('Spelling is forgiven — near misses count.',
@@ -883,32 +893,52 @@ class _Stage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final content = Column(
-      mainAxisAlignment: scroll ? MainAxisAlignment.start : MainAxisAlignment.center,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (caption != null) ...[
-          Text(caption!,
-              textAlign: TextAlign.center,
-              style: DallyType.label
-                  .copyWith(fontSize: 11, letterSpacing: 1.6, color: t.textFaint)),
-          const Gap(Insets.s6),
+    final content = ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 520),
+      child: Column(
+        mainAxisAlignment: scroll ? MainAxisAlignment.start : MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (caption != null) ...[
+            Text(caption!,
+                textAlign: TextAlign.center,
+                style: DallyType.label
+                    .copyWith(fontSize: 11, letterSpacing: 1.6, color: t.textFaint)),
+            const Gap(Insets.s6),
+          ],
+          ...children,
         ],
-        ...children,
-      ],
+      ),
     );
     return Column(
       children: [
         Expanded(
-          child: scroll ? SingleChildScrollView(child: content) : Center(child: content),
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: Align(
+                  alignment: scroll ? Alignment.topCenter : Alignment.center,
+                  child: content,
+                ),
+              ),
+            ),
+          ),
         ),
         if (primaryLabel != null) ...[
           const Gap(Insets.s4),
-          PrimaryPill(label: primaryLabel!, enabled: primaryEnabled, onPressed: onPrimary),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: PrimaryPill(
+                label: primaryLabel!, enabled: primaryEnabled, onPressed: onPrimary),
+          ),
         ],
         if (secondaryLabel != null) ...[
           const Gap(Insets.s2),
-          PrimaryPill.secondary(label: secondaryLabel!, onPressed: onSecondary),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: PrimaryPill.secondary(label: secondaryLabel!, onPressed: onSecondary),
+          ),
         ],
       ],
     );
@@ -1002,18 +1032,24 @@ class _CandidateRow extends StatelessWidget {
     return Semantics(
       button: true,
       label: votes == null ? name : '$name, $n vote${n == 1 ? '' : 's'}',
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-          decoration: BoxDecoration(
-            color: leading ? t.surfaceAlt : null,
+      child: Pressable(
+        kind: PressKind.row,
+        child: Material(
+          color: leading ? t.surfaceAlt : Colors.transparent,
+          shape: RoundedRectangleBorder(
             borderRadius: Radii.containerBR,
-            border: Border.all(
-                color: leading ? t.accent : t.border, width: leading ? 1.4 : 1),
+            side: BorderSide(
+              color: leading ? t.accent : t.border,
+              width: leading ? 1.4 : 1,
+            ),
           ),
-          child: Row(
-            children: [
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+              child: Row(
+                children: [
               Expanded(
                 child: Text(name,
                     style: DallyType.body.copyWith(
@@ -1045,6 +1081,8 @@ class _CandidateRow extends StatelessWidget {
               ],
             ],
           ),
+        ),
+        ),
         ),
       ),
     );

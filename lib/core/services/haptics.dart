@@ -1,33 +1,34 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../motion/haptics.dart';
 import '../theme/theme_controller.dart';
 
-/// Haptic feedback, gated by the Settings toggle. Uses the built-in
-/// [HapticFeedback] only — no plugins, nothing over the network.
-class Haptics {
-  Haptics._();
+/// Game-facing haptic facade synchronized with [DallyHaptics] (throttle +
+/// scroll suppression + user setting toggle).
+abstract final class Haptics {
+  static bool _enabled(WidgetRef ref) {
+    final on = ref.read(settingsControllerProvider.select((s) => s.hapticsEnabled));
+    DallyHaptics.enabled = on;
+    return on;
+  }
 
-  static bool _enabled(WidgetRef ref) =>
-      ref.read(settingsControllerProvider).hapticsEnabled;
-
-  /// Light tick for selections (theme swap, chip toggle).
+  /// Toggle, stepper, card flip, or board selection.
   static void selection(WidgetRef ref) {
-    if (_enabled(ref)) HapticFeedback.selectionClick();
+    if (_enabled(ref)) DallyHaptics.tick();
   }
 
-  /// Light impact for a placed move / revealed cell.
+  /// Gentle move or soft confirmation.
   static void light(WidgetRef ref) {
-    if (_enabled(ref)) HapticFeedback.lightImpact();
+    if (_enabled(ref)) DallyHaptics.confirm();
   }
 
-  /// Medium impact for a merge / match / capture.
+  /// Match, win, capture, or threshold trigger.
   static void medium(WidgetRef ref) {
-    if (_enabled(ref)) HapticFeedback.mediumImpact();
+    if (_enabled(ref)) DallyHaptics.threshold();
   }
 
-  /// Heavier feedback for a loss / mine hit.
+  /// Collision, loss, or invalid move.
   static void heavy(WidgetRef ref) {
-    if (_enabled(ref)) HapticFeedback.heavyImpact();
+    if (_enabled(ref)) DallyHaptics.reject();
   }
 }

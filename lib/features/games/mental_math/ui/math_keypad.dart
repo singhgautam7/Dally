@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/motion/pressable.dart';
 import '../../../../core/theme/dally_tokens.dart';
 import '../../../../core/theme/spacing.dart';
 import '../../../../core/theme/type_scale.dart';
@@ -33,16 +34,23 @@ class MathKeypad extends StatelessWidget {
         Expanded(
           child: Semantics(
             button: true,
+            enabled: onTap != null,
             label: semantics,
             child: Padding(
               padding: const EdgeInsets.all(4),
-              child: Material(
-                color: accent ? t.accent : t.surfaceAlt,
-                borderRadius: Radii.containerBR,
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: onTap,
-                  child: SizedBox(height: 56, child: Center(child: child)),
+              child: Pressable(
+                kind: PressKind.button,
+                enabled: onTap != null,
+                restRadius: Radii.container,
+                pressedRadius: 8,
+                builder: (context, radius, _) => Material(
+                  color: accent ? t.accent : t.surfaceAlt,
+                  borderRadius: BorderRadius.circular(radius),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: onTap,
+                    child: SizedBox(height: 56, child: Center(child: child)),
+                  ),
                 ),
               ),
             ),
@@ -56,43 +64,60 @@ class MathKeypad extends StatelessWidget {
           semantics: '$d',
         );
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(children: [digitKey(1), digitKey(2), digitKey(3)]),
-        Row(children: [digitKey(4), digitKey(5), digitKey(6)]),
-        Row(children: [digitKey(7), digitKey(8), digitKey(9)]),
-        Row(children: [
-          key(
-            Icon(Icons.backspace_outlined, size: 20, color: t.textMuted),
-            onBackspace,
-            semantics: 'Backspace',
-          ),
-          digitKey(0),
-          if (allowNegative && onToggleSign != null)
-            key(
-              Text('±', style: DallyType.monoLg.copyWith(fontSize: 20, color: t.textMuted)),
-              onToggleSign,
-              semantics: 'Negative',
-            )
-          else
-            key(
-              Icon(Icons.check_rounded, size: 22, color: canSubmit ? t.onAccent : t.textFaint),
-              canSubmit ? onSubmit : null,
-              accent: canSubmit,
-              semantics: 'Submit',
-            ),
-        ]),
-        if (allowNegative && onToggleSign != null)
-          Row(children: [
-            key(
-              Icon(Icons.check_rounded, size: 22, color: canSubmit ? t.onAccent : t.textFaint),
-              canSubmit ? onSubmit : null,
-              accent: canSubmit,
-              semantics: 'Submit',
-            ),
-          ]),
-      ],
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(children: [digitKey(1), digitKey(2), digitKey(3)]),
+            Row(children: [digitKey(4), digitKey(5), digitKey(6)]),
+            Row(children: [digitKey(7), digitKey(8), digitKey(9)]),
+            Row(children: [
+              key(
+                Icon(Icons.backspace_outlined, size: 20, color: t.textMuted),
+                onBackspace,
+                semantics: 'Backspace',
+              ),
+              digitKey(0),
+              if (allowNegative && onToggleSign != null)
+                key(
+                  Text('±',
+                      style: DallyType.monoLg.copyWith(
+                        fontSize: 20,
+                        color: t.textMuted,
+                      )),
+                  onToggleSign,
+                  semantics: 'Negative',
+                )
+              else
+                key(
+                  Icon(
+                    Icons.check_rounded,
+                    size: 22,
+                    color: canSubmit ? t.onAccent : t.textFaint,
+                  ),
+                  canSubmit ? onSubmit : null,
+                  accent: canSubmit,
+                  semantics: 'Submit',
+                ),
+            ]),
+            if (allowNegative && onToggleSign != null)
+              Row(children: [
+                key(
+                  Icon(
+                    Icons.check_rounded,
+                    size: 22,
+                    color: canSubmit ? t.onAccent : t.textFaint,
+                  ),
+                  canSubmit ? onSubmit : null,
+                  accent: canSubmit,
+                  semantics: 'Submit',
+                ),
+              ]),
+          ],
+        ),
+      ),
     );
   }
 }

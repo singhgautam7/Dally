@@ -7,6 +7,7 @@ import '../../../../core/theme/dally_tokens.dart';
 import '../../../../core/theme/spacing.dart';
 import '../../../../core/theme/theme_controller.dart';
 import '../../../../core/theme/type_scale.dart';
+import '../../../../core/widgets/segmented_toggle.dart';
 import 'snake_painter.dart';
 
 /// The preview handed to the shared [showStylePicker] — the existing snake and
@@ -101,47 +102,24 @@ class _ChipRow<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    Widget chip(T v) {
-      final on = value == v;
-      return GestureDetector(
-        onTap: () => onSelect(v),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: on ? t.accent : Colors.transparent,
-            borderRadius: Radii.pillBR,
-            border: on ? null : Border.all(color: t.border),
-          ),
-          child: Text(labelOf(v),
-              style: DallyType.body.copyWith(
-                fontSize: 12,
-                fontWeight: on ? FontWeight.w600 : FontWeight.w400,
-                color: on ? t.onAccent : t.textMuted,
-              )),
-        ),
-      );
-    }
-
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: Insets.s3),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title,
-                    style: DallyType.body.copyWith(fontSize: 15, color: t.textPrimary)),
-                const SizedBox(height: 3),
-                Text(subtitle,
-                    style: DallyType.body.copyWith(fontSize: 12, color: t.textFaint)),
-              ],
-            ),
+          Text(title,
+              style: DallyType.body.copyWith(fontSize: 15, color: t.textPrimary)),
+          const SizedBox(height: 3),
+          Text(subtitle,
+              style: DallyType.body.copyWith(fontSize: 12, color: t.textFaint)),
+          const Gap(Insets.s2),
+          SegmentedToggle<T>(
+            selected: value,
+            options: [
+              for (final o in options) SegmentedOption(value: o, label: labelOf(o)),
+            ],
+            onChanged: onSelect,
           ),
-          for (var i = 0; i < options.length; i++) ...[
-            if (i > 0) const Gap.h(6),
-            chip(options[i]),
-          ],
         ],
       ),
     );

@@ -1,3 +1,4 @@
+import 'package:dally/core/motion/motion_level.dart';
 import 'package:dally/core/theme/theme_controller.dart';
 import 'package:dally/features/games/fifteen_puzzle/fifteen_config.dart';
 import 'package:dally/features/games/fifteen_puzzle/ui/play_fifteen_screen.dart';
@@ -10,26 +11,25 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support/game_harness.dart';
 
-/// Reduce motion has two sources — the OS accessibility flag and Dally's own
-/// Settings toggle — and the rule is that *either* one is enough. Five screens
-/// used to read only the OS flag, so the in-app switch did nothing on them.
+/// Motion off has two sources — the OS accessibility flag and Dally's Motion
+/// preference set to Off — and either one stops motion across the app.
 void main() {
-  Future<ProviderContainer> reduceMotion(WidgetTester tester, Finder of) async {
+  Future<ProviderContainer> turnMotionOff(WidgetTester tester, Finder of) async {
     final container = ProviderScope.containerOf(tester.element(of));
-    await container.read(settingsControllerProvider.notifier).setReduceMotion(true);
+    await container
+        .read(settingsControllerProvider.notifier)
+        .setMotionPreference(MotionPreference.off);
     await tester.pumpAndSettle();
     return container;
   }
 
-  testWidgets('the in-app setting alone stops the coin flip animating',
+  testWidgets('the in-app Motion=Off setting stops the coin flip animating',
       (tester) async {
     await pumpGameScreen(tester, PlayCoinFlipScreen(module: CoinFlipModule()));
-    await reduceMotion(tester, find.byType(PlayCoinFlipScreen));
+    await turnMotionOff(tester, find.byType(PlayCoinFlipScreen));
 
     await tester.tap(find.text('Flip'));
     await tester.pump();
-    // Nothing squashes: the result is simply there. The OS flag is untouched,
-    // so this is the app setting doing the work.
     expect(
       tester.widgetList<CoinChip>(find.byType(CoinChip)).every((c) => c.squash == 1),
       isTrue,
@@ -54,14 +54,16 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-
   testWidgets('a 15-puzzle tile jump-cuts instead of sliding', (tester) async {
     const config = FifteenConfig(size: 4);
     await pumpGameScreen(
-        tester, const PlayFifteenScreen(moduleId: 'fifteen_puzzle', config: config));
-    await reduceMotion(tester, find.byType(PlayFifteenScreen));
+      tester,
+      const PlayFifteenScreen(moduleId: 'fifteen_puzzle', config: config),
+    );
+    await turnMotionOff(tester, find.byType(PlayFifteenScreen));
 
-    final slides = tester.widgetList<AnimatedPositioned>(find.byType(AnimatedPositioned));
+    final slides =
+        tester.widgetList<AnimatedPositioned>(find.byType(AnimatedPositioned));
     expect(slides, isNotEmpty);
     expect(slides.every((s) => s.duration == Duration.zero), isTrue,
         reason: 'the slide collapses to instant, it does not merely shorten');

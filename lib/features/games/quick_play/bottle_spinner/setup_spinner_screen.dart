@@ -83,20 +83,10 @@ class _SetupSpinnerScreenState extends ConsumerState<SetupSpinnerScreen> {
                     if (_controllers.length < maxSpinnerPlayers)
                       Padding(
                         padding: const EdgeInsets.only(top: Insets.s2),
-                        child: GestureDetector(
-                          onTap: () => setState(
-                              () => _controllers.add(TextEditingController())),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(vertical: 13),
-                            decoration: BoxDecoration(
-                              borderRadius: Radii.containerBR,
-                              border: Border.all(color: t.border),
-                            ),
-                            child: Center(
-                              child: Text('Add player',
-                                  style: DallyType.bodyStrong
-                                      .copyWith(fontSize: 14, color: t.accent)),
-                            ),
+                        child: PrimaryPill.secondary(
+                          label: 'Add player',
+                          onPressed: () => setState(
+                            () => _controllers.add(TextEditingController()),
                           ),
                         ),
                       ),
@@ -110,6 +100,7 @@ class _SetupSpinnerScreenState extends ConsumerState<SetupSpinnerScreen> {
               ],
               PrimaryPill(
                 label: 'Start',
+                enabled: _valid,
                 onPressed: _valid ? () => _open(_names) : null,
               ),
               const Gap(Insets.s2 + 2),

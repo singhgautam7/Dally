@@ -166,8 +166,7 @@ class _PlayReactionScreenState extends ConsumerState<PlayReactionScreen>
         child: Stack(
           fit: StackFit.expand,
           children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 60),
+            ColoredBox(
               color: live ? t.accent : t.surfaceAlt,
             ),
             // The prompt belongs on the board, not under it: tinted text below

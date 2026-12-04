@@ -91,9 +91,7 @@ class _PlayPendulumScreenState extends ConsumerState<PlayPendulumScreen>
   /// Screen space → the sim's unit coordinates, using the same geometry the
   /// painter does.
   (double, double) _toUnits(Offset local) {
-    final pivot = Offset(_canvas.width / 2, _canvas.height * 0.36);
-    final unit = (_canvas.shortestSide * 0.42) /
-        (DoublePendulum.length1 + DoublePendulum.length2);
+    final (:pivot, :unit) = PendulumPainter.geometry(_canvas);
     if (unit == 0) return (0, 0);
     return ((local.dx - pivot.dx) / unit, (local.dy - pivot.dy) / unit);
   }
@@ -174,6 +172,7 @@ class _PlayPendulumScreenState extends ConsumerState<PlayPendulumScreen>
           onPanStart: (d) => _startDrag(d.localPosition),
           onPanUpdate: (d) => _drag(d.localPosition),
           onPanEnd: (_) => _endDrag(),
+          onPanCancel: _endDrag,
           child: ValueListenableBuilder<int>(
             valueListenable: _revision,
             builder: (context, revision, _) => CustomPaint(

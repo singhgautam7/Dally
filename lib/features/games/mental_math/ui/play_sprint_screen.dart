@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -42,6 +44,9 @@ class _PlaySprintScreenState extends ConsumerState<PlaySprintScreen>
   Color? _feedback;
   String? _lastCorrection;
   bool _finished = false;
+  bool _locking = false;
+  int _sessionGen = 0;
+  Timer? _advanceTimer;
 
   MathDifficulty get _difficulty => ref.read(mathDifficultyProvider);
 
@@ -54,11 +59,16 @@ class _PlaySprintScreenState extends ConsumerState<PlaySprintScreen>
 
   @override
   void dispose() {
+    _sessionGen++;
+    _advanceTimer?.cancel();
     disposeClock();
     super.dispose();
   }
 
   void _start() {
+    _sessionGen++;
+    _advanceTimer?.cancel();
+    _locking = false;
     _session = MathSession(limit: const TimeLimit(_roundSeconds));
     _startedAt = DateTime.now();
     _finished = false;
@@ -81,7 +91,7 @@ class _PlaySprintScreenState extends ConsumerState<PlaySprintScreen>
   }
 
   void _digit(int d) {
-    if (_finished) return;
+    if (_finished || _locking) return;
     setState(() => _entry = _entry.length >= 4 ? _entry : '$_entry$d');
     // Submit on the last digit only when the length can't be ambiguous.
     if (_question.submitsOnLastDigit && _entry.length == _question.digits) {
@@ -90,7 +100,8 @@ class _PlaySprintScreenState extends ConsumerState<PlaySprintScreen>
   }
 
   void _submit() {
-    if (_entry.isEmpty || _finished) return;
+    if (_entry.isEmpty || _finished || _locking) return;
+    _locking = true;
     final given = int.parse(_entry);
     final right = given == _question.answer;
     final t = context.tokens;
@@ -113,8 +124,11 @@ class _PlaySprintScreenState extends ConsumerState<PlaySprintScreen>
       _lastCorrection = right ? null : '${_question.prompt} = ${_question.answer}';
     });
 
-    Future<void>.delayed(const Duration(milliseconds: 140), () {
-      if (!mounted) return;
+    final gen = _sessionGen;
+    _advanceTimer?.cancel();
+    _advanceTimer = Timer(const Duration(milliseconds: 140), () {
+      if (!mounted || _sessionGen != gen) return;
+      _locking = false;
       setState(() => _feedback = null);
       if (_session.isOver) {
         _finish();

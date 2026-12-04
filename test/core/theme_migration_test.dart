@@ -1,3 +1,4 @@
+import 'package:dally/core/motion/motion_level.dart';
 import 'package:dally/core/storage/key_value_store.dart';
 import 'package:dally/core/storage/settings.dart';
 import 'package:dally/core/storage/settings_migrations.dart';
@@ -152,6 +153,17 @@ void main() {
       final again = SettingsRepository(await KeyValueStore.open()).load();
       expect(again.accentId, 'citron');
       expect(modeFromId(again.themeMode), DallyMode.light);
+    });
+
+    test('v3 → v4 ignores legacy reduceMotion and defaults MotionPreference to auto',
+        () async {
+      final repo = await repoWith({
+        'settings': '{"schemaVersion":3,"reduceMotion":true,"accentId":"iris"}',
+      });
+      final s = repo.load();
+      expect(s.schemaVersion, kSettingsSchemaVersion);
+      expect(s.accentId, 'iris');
+      expect(s.motionPreference, MotionPreference.auto);
     });
   });
 }

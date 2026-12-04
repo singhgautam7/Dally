@@ -22,7 +22,7 @@ class RacerCore {
   RacerCore({required this.rng, required this.arenaHeight});
 
   final DallyRandom rng;
-  final double arenaHeight;
+  double arenaHeight;
 
   static const int lanes = 3;
   static const double carY = 0.78;
@@ -79,6 +79,18 @@ class RacerCore {
     _sinceSpawn = 0;
     _elapsed = 0;
     dashOffset = 0;
+  }
+
+  /// Preserves active lane blockers proportionally on orientation/window resize.
+  void resize(double height) {
+    if (height <= 0) return;
+    final oldH = arenaHeight > 0 ? arenaHeight : height;
+    final sy = height / oldH;
+    arenaHeight = height;
+    dashOffset *= sy;
+    for (var i = 0; i < blocks.length; i++) {
+      blocks[i] = LaneBlock(lane: blocks[i].lane, y: blocks[i].y * sy);
+    }
   }
 
   void moveLeft() {

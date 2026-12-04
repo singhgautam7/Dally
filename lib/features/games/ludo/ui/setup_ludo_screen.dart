@@ -78,7 +78,8 @@ class _SetupLudoScreenState extends ConsumerState<SetupLudoScreen> {
     return SetupScaffold(
       title: 'Ludo',
       startLabel: 'Start',
-      onStart: _namesDistinct ? _start : () {},
+      onStart: _start,
+      startEnabled: _namesDistinct,
       onHowToPlay: () => openHowTo(context, ref,
           moduleId: widget.moduleId, subtitle: '$_playerCount players'),
       preview: Row(

@@ -8,6 +8,8 @@ import '../../../../core/services/haptics.dart';
 import '../../../../core/storage/game_session.dart';
 import '../../../../core/theme/dally_tokens.dart';
 import '../../../../core/theme/motion.dart';
+import '../../../../core/widgets/app_button.dart';
+import '../../../../core/widgets/fields.dart';
 import '../../../../core/theme/spacing.dart';
 import '../../../../core/theme/type_scale.dart';
 import '../../../../core/widgets/dally_toggle.dart';
@@ -174,8 +176,12 @@ class _PlayRandomNumberScreenState extends ConsumerState<PlayRandomNumberScreen>
           ),
           if (invalidRange) ...[
             const Gap(Insets.s3),
-            GestureDetector(
-              onTap: () {
+            AppButton(
+              label: 'Swap them',
+              kind: AppButtonKind.text,
+              fullWidth: false,
+              compact: true,
+              onPressed: () {
                 setState(() {
                   _draw = _draw.swapped();
                   _minController.text = '${_draw.min}';
@@ -183,8 +189,6 @@ class _PlayRandomNumberScreenState extends ConsumerState<PlayRandomNumberScreen>
                 });
                 _persistRange();
               },
-              child: Text('Swap them',
-                  style: DallyType.bodyStrong.copyWith(fontSize: 14, color: t.accent)),
             ),
           ],
           if (_draw.drawn.length > 1) ...[
@@ -230,6 +234,7 @@ class _PlayRandomNumberScreenState extends ConsumerState<PlayRandomNumberScreen>
           const Gap(Insets.s4),
           PrimaryPill(
             label: _value == null ? 'Draw' : 'Draw again',
+            enabled: _draw.canDraw,
             onPressed: _draw.canDraw ? _drawNumber : null,
           ),
         ],
@@ -254,33 +259,13 @@ class _BoundField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label.toUpperCase(),
-            style: DallyType.label.copyWith(fontSize: 10, letterSpacing: 1.4, color: t.textFaint)),
-        const Gap(Insets.s2),
-        TextField(
-          controller: controller,
-          keyboardType: const TextInputType.numberWithOptions(signed: true),
-          onChanged: onChanged,
-          style: DallyType.monoChip.copyWith(fontSize: 17, color: t.textPrimary),
-          decoration: InputDecoration(
-            isDense: true,
-            filled: true,
-            fillColor: t.surfaceAlt,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-            border: OutlineInputBorder(
-              borderRadius: Radii.containerBR,
-              borderSide: BorderSide.none,
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: Radii.containerBR,
-              borderSide: invalid ? BorderSide(color: t.danger) : BorderSide.none,
-            ),
-          ),
-        ),
-      ],
+    return LabelledField(
+      controller: controller,
+      label: label.toUpperCase(),
+      keyboardType: const TextInputType.numberWithOptions(signed: true),
+      errorText: invalid ? ' ' : null,
+      style: DallyType.monoChip.copyWith(fontSize: 17, color: t.textPrimary),
+      onChanged: onChanged,
     );
   }
 }

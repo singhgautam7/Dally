@@ -11,6 +11,7 @@ import '../../../../core/storage/game_session.dart';
 import '../../../../core/theme/dally_tokens.dart';
 import '../../../../core/theme/motion.dart';
 import '../../../../core/theme/spacing.dart';
+import '../../../../core/motion/motion.dart';
 import '../../../../core/theme/type_scale.dart';
 import '../../../../core/widgets/primary_pill.dart';
 import '../../../../core/widgets/style_picker_sheet.dart';
@@ -128,8 +129,13 @@ class _PlaySpinnerScreenState extends ConsumerState<PlaySpinnerScreen>
           SpinnerChip(style: spinnerStyleFromId(id)),
       result: LayoutBuilder(
         builder: (context, constraints) {
-          // The container never crowds the edges: min(width − 24, 360).
-          final side = math.min(constraints.maxWidth - 24, 360.0);
+          // Fit inside both axes so landscape phones and tablets never overflow.
+          final side = math
+              .min(
+                math.min(constraints.maxWidth - 24, constraints.maxHeight - 56),
+                360.0,
+              )
+              .clamp(120.0, 360.0);
           return Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -234,7 +240,9 @@ class _Seat extends StatelessWidget {
       child: GestureDetector(
         onLongPress: onLongPress,
         child: AnimatedOpacity(
-          duration: Motion.fade,
+          duration: MotionTokens.levelOf(context) == MotionLevel.off
+              ? Duration.zero
+              : Motion.fade,
           opacity: dimmed ? 0.35 : 1,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),

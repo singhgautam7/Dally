@@ -1,3 +1,4 @@
+import 'package:dally/core/motion/motion_level.dart';
 import 'package:dally/core/theme/theme_controller.dart';
 import 'package:dally/core/widgets/die_view.dart';
 import 'package:dally/features/games/ludo/logic/ludo.dart';
@@ -145,14 +146,13 @@ void main() {
       screen(),
       size: const Size(390, 844),
       seed: 7,
-      prefs: const {'settings': '{"schemaVersion":2,"reduceMotion":true}'},
+      prefs: const {'settings': '{"schemaVersion":4,"motionPreference":"off"}'},
     );
     await tester.pumpAndSettle();
     expect(
       ProviderScope.containerOf(tester.element(find.byType(PlayLudoScreen)))
-          .read(settingsControllerProvider)
-          .reduceMotion,
-      isTrue,
+          .read(motionLevelProvider),
+      MotionLevel.off,
     );
 
     // With no beats there is never a frame where a token is mid-capture.
