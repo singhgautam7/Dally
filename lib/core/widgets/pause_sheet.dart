@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../motion/pressable.dart';
 import '../routing/routes.dart';
 import '../theme/dally_tokens.dart';
 import '../theme/palettes.dart';
@@ -32,27 +33,33 @@ class PauseRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return InkWell(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 15),
-        decoration: BoxDecoration(
-          border: last ? null : Border(bottom: BorderSide(color: t.surfaceAlt)),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                label,
-                style: DallyType.body.copyWith(
-                  fontSize: 15,
-                  color: danger ? t.danger : t.textPrimary,
-                ),
-              ),
+    return Pressable(
+      kind: PressKind.row,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 15),
+            decoration: BoxDecoration(
+              border: last ? null : Border(bottom: BorderSide(color: t.surfaceAlt)),
             ),
-            if (trailing != null) ...[trailing!, const Gap.h(Insets.s2)],
-            Icon(Icons.chevron_right_rounded, size: 18, color: t.textFaint),
-          ],
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    label,
+                    style: DallyType.body.copyWith(
+                      fontSize: 15,
+                      color: danger ? t.danger : t.textPrimary,
+                    ),
+                  ),
+                ),
+                if (trailing != null) ...[trailing!, const Gap.h(Insets.s2)],
+                Icon(Icons.chevron_right_rounded, size: 18, color: t.textFaint),
+              ],
+            ),
+          ),
         ),
       ),
     );

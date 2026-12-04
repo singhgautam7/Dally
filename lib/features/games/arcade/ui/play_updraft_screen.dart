@@ -54,6 +54,10 @@ class _PlayUpdraftScreenState extends ConsumerState<PlayUpdraftScreen>
   /// danger pass the arena edge takes on a crash.
   double _pulse = 0;
   double _edgeFlash = 0;
+  bool _dying = false;
+  int _runGen = 0;
+  int _lastScore = 0;
+  final ValueNotifier<int> _repaint = ValueNotifier<int>(0);
 
   @override
   void initState() {
@@ -70,7 +74,9 @@ class _PlayUpdraftScreenState extends ConsumerState<PlayUpdraftScreen>
 
   @override
   void dispose() {
+    _runGen++;
     WidgetsBinding.instance.removeObserver(this);
+    _repaint.dispose();
     super.dispose();
   }
 
@@ -89,18 +95,25 @@ class _PlayUpdraftScreenState extends ConsumerState<PlayUpdraftScreen>
       return;
     }
     _arena = size;
+    if (_core != null && (_state == ArcadeRunState.running || _dying)) {
+      _core!
+        ..token = token
+        ..resize(size.width, size.height);
+      return;
+    }
     _core = UpdraftCore(
       rng: ref.read(randomProvider),
       arenaWidth: size.width,
       arenaHeight: size.height,
       token: token,
     );
+    _lastScore = 0;
   }
 
   @override
   void onFixedUpdate(double dt) {
     final core = _core;
-    if (core == null || _state != ArcadeRunState.running) return;
+    if (core == null || _state != ArcadeRunState.running || _dying) return;
     core.step(dt);
     if (_pulse > 0) _pulse = (_pulse - dt * 8).clamp(0.0, 1.0);
     if (core.dead) _end();
@@ -108,13 +121,21 @@ class _PlayUpdraftScreenState extends ConsumerState<PlayUpdraftScreen>
 
   @override
   void onLoopFrame() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    _repaint.value++;
+    final s = _core?.score ?? 0;
+    if (s != _lastScore) {
+      _lastScore = s;
+      setState(() {});
+    }
   }
 
   Future<void> _end() async {
+    if (_dying) return;
+    _dying = true;
+    final gen = _runGen;
     stopLoop();
     final core = _core!;
-    setState(() => _state = ArcadeRunState.over);
     Haptics.heavy(ref);
     recordSession(
       ref,
@@ -126,14 +147,27 @@ class _PlayUpdraftScreenState extends ConsumerState<PlayUpdraftScreen>
       extras: {'pillars': core.score},
     );
     if (core.score > _best) _best = core.score.toDouble();
-    // The token holds where it hit, then the arena edge takes one danger pass,
-    // then the card. Reduce Motion leaves the run untouched and calms this.
-    await play(MotionPreset.pulse,
-        onTick: () => setState(() => _edgeFlash = motionEased.pulseAlpha));
-    if (mounted) setState(() => _edgeFlash = 0);
+    // Hold the token where it hit, take one danger pass along the arena edge,
+    // then raise the card. Reduce Motion skips the flash cleanly.
+    if (!_reduceMotion) {
+      await play(MotionPreset.pulse, onTick: () {
+        if (!mounted || _runGen != gen) return;
+        _edgeFlash = motionEased.pulseAlpha;
+        _repaint.value++;
+      });
+    }
+    if (!mounted || _runGen != gen) return;
+    setState(() {
+      _edgeFlash = 0;
+      _dying = false;
+      _state = ArcadeRunState.over;
+    });
   }
 
   void _startRun() {
+    _runGen++;
+    _dying = false;
+    _lastScore = 0;
     _core!.reset();
     resetLoop();
     _startedAt = DateTime.now();
@@ -145,6 +179,7 @@ class _PlayUpdraftScreenState extends ConsumerState<PlayUpdraftScreen>
 
   /// Opening the game is starting it, held at frame zero until the first touch.
   void _tap() {
+    if (_dying) return;
     switch (_state) {
       case ArcadeRunState.ready:
         _startRun();
@@ -157,7 +192,7 @@ class _PlayUpdraftScreenState extends ConsumerState<PlayUpdraftScreen>
 
   void _beat() {
     _core?.beat();
-    _pulse = 1;
+    _pulse = _reduceMotion ? 0 : 1;
     Haptics.light(ref);
   }
 
@@ -189,15 +224,19 @@ class _PlayUpdraftScreenState extends ConsumerState<PlayUpdraftScreen>
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTapDown: (_) => _tap(),
-          child: CustomPaint(
-            painter: UpdraftPainter(
-              core: _core!,
-              token: token,
-              accent: t.accent,
-              border: t.border,
-              danger: t.danger,
-              pulse: _pulse,
-              edgeFlash: _edgeFlash,
+          child: ValueListenableBuilder<int>(
+            valueListenable: _repaint,
+            builder: (_, _, _) => CustomPaint(
+              painter: UpdraftPainter(
+                core: _core!,
+                token: token,
+                accent: t.accent,
+                border: t.border,
+                danger: t.danger,
+                pulse: _pulse,
+                edgeFlash: _edgeFlash,
+                reduceMotion: _reduceMotion,
+              ),
             ),
           ),
         );

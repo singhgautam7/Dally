@@ -45,6 +45,22 @@ class SprintPreview extends StatelessWidget {
   }
 }
 
+class FractionDuelPreview extends StatelessWidget {
+  const FractionDuelPreview({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return MathPreviewCard(
+      child: _Expression(
+        '3/4  ?  5/7',
+        trailing: Text('<   =   >',
+            style: DallyType.monoSm.copyWith(fontSize: 13, color: t.accent)),
+      ),
+    );
+  }
+}
+
 class MissingOperatorPreview extends StatelessWidget {
   const MissingOperatorPreview({super.key});
 

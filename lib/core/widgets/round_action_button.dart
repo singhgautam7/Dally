@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../theme/dally_tokens.dart';
+import 'app_icon_button.dart';
 
-/// A circular in-game mode toggle (e.g. Minesweeper flag mode). Active = accent
-/// fill with onAccent glyph; inactive = hairline outline with a muted glyph.
+/// Circular mode toggle (flag/notes) backed by [AppIconButton].
 class RoundActionButton extends StatelessWidget {
   const RoundActionButton({
     super.key,
@@ -21,32 +20,12 @@ class RoundActionButton extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    return Semantics(
-      button: true,
-      toggled: active,
-      label: semanticLabel,
-      child: Material(
-        color: active ? t.accent : Colors.transparent,
-        shape: CircleBorder(
-          side: active ? BorderSide.none : BorderSide(color: t.border),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          customBorder: const CircleBorder(),
-          child: SizedBox(
-            width: size,
-            height: size,
-            child: Icon(
-              icon,
-              size: size * 0.4,
-              color: active ? t.onAccent : t.textMuted,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => AppIconButton(
+        icon: icon,
+        onPressed: onTap,
+        semanticLabel: semanticLabel,
+        kind: active ? AppIconButtonKind.filled : AppIconButtonKind.surface,
+        visualSize: size,
+        glyphSize: 22,
+      );
 }

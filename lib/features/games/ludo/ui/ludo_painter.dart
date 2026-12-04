@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/game/player_identity.dart';
 import '../../../../core/theme/motion.dart';
+import '../../../../core/util/glyph_cache.dart';
 import '../logic/ludo.dart';
 import '../logic/ludo_layout.dart';
 
@@ -288,27 +289,20 @@ class LudoPainter extends CustomPainter {
         height * 0.6;
     final at = head.translate(0, -clearance);
     final label = '×$count';
-    final painter = TextPainter(
-      text: TextSpan(
-        text: label,
-        style: TextStyle(
-          fontFamily: 'JetBrains Mono',
-          fontSize: height * 0.62,
-          height: 1,
-          fontWeight: FontWeight.w700,
-          color: surface,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-
-    final width = math.max(height, painter.width + height * 0.5);
+    final badgeStyle = TextStyle(
+      fontFamily: 'JetBrains Mono',
+      fontSize: height * 0.62,
+      height: 1,
+      fontWeight: FontWeight.w700,
+      color: surface,
+    );
+    final width = math.max(height, label.length * height * 0.42 + height * 0.5);
     final rect = Rect.fromCenter(center: at, width: width, height: height);
     canvas.drawRRect(
       RRect.fromRectAndRadius(rect, Radius.circular(height / 2)),
       Paint()..color = identities[player].color,
     );
-    painter.paint(canvas, at - Offset(painter.width / 2, painter.height / 2));
+    GlyphCache.paint(canvas, at, label, badgeStyle, centred: true);
   }
 
   @override

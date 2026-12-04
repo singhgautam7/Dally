@@ -138,12 +138,29 @@ class _GameScaffoldState extends ConsumerState<GameScaffold> {
           ],
           const Gap(Insets.s6),
           if (widget.fillControls)
-            // The board keeps its square, the controls take everything under it.
+            // The board keeps its square, and in portrait the controls take
+            // everything below it; in landscape they sit cleanly side-by-side
+            // so the board never squeezes controls to zero height.
             Expanded(
               child: Padding(
                 padding: boardGutter,
                 child: LayoutBuilder(
                   builder: (context, c) {
+                    final landscape = c.maxWidth > c.maxHeight * 1.15 && widget.controls != null;
+                    if (landscape) {
+                      final side = math.min(c.maxHeight, c.maxWidth * 0.62);
+                      return Row(
+                        children: [
+                          SizedBox(
+                            width: side,
+                            height: side,
+                            child: RepaintBoundary(child: widget.board),
+                          ),
+                          const Gap.h(Insets.s4),
+                          Expanded(child: widget.controls!),
+                        ],
+                      );
+                    }
                     final side = math.min(c.maxWidth, c.maxHeight);
                     return Column(
                       children: [
@@ -179,14 +196,21 @@ class _GameScaffoldState extends ConsumerState<GameScaffold> {
                 // Reduce Motion drops the wrapper rather than giving it a zero
                 // duration: a zero-duration AnimatedSize re-dirties itself
                 // inside its own layout pass, which Flutter asserts on.
-                child: reduced
-                    ? widget.controls!
-                    : AnimatedSize(
-                        duration: MotionPreset.appear.duration,
-                        curve: MotionPreset.appear.curve,
-                        alignment: Alignment.topCenter,
-                        child: widget.controls!,
-                      ),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.sizeOf(context).height * 0.45,
+                  ),
+                  child: SingleChildScrollView(
+                    child: reduced
+                        ? widget.controls!
+                        : AnimatedSize(
+                            duration: MotionPreset.appear.duration,
+                            curve: MotionPreset.appear.curve,
+                            alignment: Alignment.topCenter,
+                            child: widget.controls!,
+                          ),
+                  ),
+                ),
               ),
           ],
         ],

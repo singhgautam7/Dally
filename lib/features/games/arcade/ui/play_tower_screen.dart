@@ -30,6 +30,7 @@ class _PlayTowerScreenState extends ConsumerState<PlayTowerScreen>
   ArcadeRunState _state = ArcadeRunState.ready;
   DateTime _startedAt = DateTime.now();
   double _best = 0;
+  final ValueNotifier<int> _repaint = ValueNotifier<int>(0);
 
   @override
   void initState() {
@@ -46,6 +47,7 @@ class _PlayTowerScreenState extends ConsumerState<PlayTowerScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _repaint.dispose();
     super.dispose();
   }
 
@@ -58,7 +60,11 @@ class _PlayTowerScreenState extends ConsumerState<PlayTowerScreen>
   void _ensureCore(Size size) {
     if (_core != null && _arena == size) return;
     _arena = size;
-    _core = TowerCore(arenaWidth: size.width)..reset();
+    if (_core != null && _state == ArcadeRunState.running) {
+      _core!.resize(size.width, size.height);
+      return;
+    }
+    _core = TowerCore(arenaWidth: size.width, arenaHeight: size.height)..reset();
   }
 
   @override
@@ -69,7 +75,7 @@ class _PlayTowerScreenState extends ConsumerState<PlayTowerScreen>
 
   @override
   void onLoopFrame() {
-    if (mounted) setState(() {});
+    if (mounted) _repaint.value++;
   }
 
   void _startRun() {
@@ -138,15 +144,18 @@ class _PlayTowerScreenState extends ConsumerState<PlayTowerScreen>
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTapDown: (_) => _tap(),
-          child: CustomPaint(
-            size: size,
-            painter: TowerPainter(
-              core: _core!,
-              style: style,
-              accent: t.accent,
-              ink: t.textPrimary,
-              border: t.border,
-              flash: _core!.justWidened,
+          child: ValueListenableBuilder<int>(
+            valueListenable: _repaint,
+            builder: (_, _, _) => CustomPaint(
+              size: size,
+              painter: TowerPainter(
+                core: _core!,
+                style: style,
+                accent: t.accent,
+                ink: t.textPrimary,
+                border: t.border,
+                flash: _core!.justWidened,
+              ),
             ),
           ),
         );

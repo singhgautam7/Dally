@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 
+import '../motion/haptics.dart';
+import '../motion/pressable.dart';
 import '../theme/dally_tokens.dart';
 import '../theme/spacing.dart';
 import '../theme/type_scale.dart';
+import 'app_button.dart';
 
-/// The Sudoku input pad: 1–9 circles carrying a remaining-count subscript, an
-/// erase key and a pencil (Notes) toggle. Matches Foundations component 5.
-///
-/// Undo is **not** here: it is one control in one place, in the game chrome's
-/// top-right, so a player who learns it in Solitaire finds it in Sudoku without
-/// looking (`.agents/CLAUDE.md` §7.1).
+/// The Sudoku input pad: 1-9 circular buttons carrying a remaining-count
+/// subscript, an erase key, and a Notes toggle pill. Constrained on tablets so
+/// rows stay comfortably reachable instead of stretching edge-to-edge.
 class CircularNumberPad extends StatelessWidget {
   const CircularNumberPad({
     super.key,
@@ -20,7 +20,6 @@ class CircularNumberPad extends StatelessWidget {
     required this.onTogglePencil,
   });
 
-  /// remaining[d] = how many of digit d (1..9) are still to be placed.
   final Map<int, int> remaining;
   final ValueChanged<int> onDigit;
   final VoidCallback onErase;
@@ -30,21 +29,26 @@ class CircularNumberPad extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [for (var d = 1; d <= 5; d++) _digit(t, d)],
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [for (var d = 1; d <= 5; d++) _digit(t, d)],
+            ),
+            const Gap(Insets.s2 + 2),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [for (var d = 6; d <= 9; d++) _digit(t, d), _erase(t)],
+            ),
+            const Gap(Insets.s3 + 2),
+            _notes(),
+          ],
         ),
-        const Gap(Insets.s2 + 2),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [for (var d = 6; d <= 9; d++) _digit(t, d), _erase(t)],
-        ),
-        const Gap(Insets.s3 + 2),
-        _notes(t),
-      ],
+      ),
     );
   }
 
@@ -55,33 +59,65 @@ class CircularNumberPad extends StatelessWidget {
       opacity: done ? 0.4 : 1,
       child: Semantics(
         button: true,
+        enabled: !done,
         label: 'Place $d, $left left',
-        child: GestureDetector(
-          onTap: done ? null : () => onDigit(d),
-          child: Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: t.border),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
-                  child: Text('$d',
-                      style: DallyType.monoLg.copyWith(fontSize: 21, fontWeight: FontWeight.w500, color: t.textPrimary)),
+        child: Pressable(
+          kind: PressKind.iconButton,
+          enabled: !done,
+          restRadius: 28,
+          pressedRadius: 14,
+          builder: (context, radius, _) {
+            final shape = RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(radius),
+              side: BorderSide(color: t.border),
+            );
+            return Material(
+              color: Colors.transparent,
+              shape: shape,
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                customBorder: shape,
+                onTap: done
+                    ? null
+                    : () {
+                        DallyHaptics.tick();
+                        onDigit(d);
+                      },
+                child: SizedBox(
+                  width: 56,
+                  height: 56,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 14),
+                        child: Text(
+                          '$d',
+                          style: DallyType.monoLg.copyWith(
+                            fontSize: 21,
+                            fontWeight: FontWeight.w500,
+                            color: t.textPrimary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 2),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 15),
+                        child: Text(
+                          '$left',
+                          style: DallyType.monoSm.copyWith(
+                            fontSize: 10,
+                            color: t.textFaint,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(width: 2),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 15),
-                  child: Text('$left', style: DallyType.monoSm.copyWith(fontSize: 10, color: t.textFaint)),
-                ),
-              ],
-            ),
-          ),
+              ),
+            );
+          },
         ),
       ),
     );
@@ -90,42 +126,48 @@ class CircularNumberPad extends StatelessWidget {
   Widget _erase(DallyTokens t) => Semantics(
         button: true,
         label: 'Erase',
-        child: GestureDetector(
-          onTap: onErase,
-          child: Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: t.border)),
-            child: Icon(Icons.backspace_outlined, size: 18, color: t.textMuted),
-          ),
+        child: Pressable(
+          kind: PressKind.iconButton,
+          restRadius: 28,
+          pressedRadius: 14,
+          builder: (context, radius, _) {
+            final shape = RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(radius),
+              side: BorderSide(color: t.border),
+            );
+            return Material(
+              color: Colors.transparent,
+              shape: shape,
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                customBorder: shape,
+                onTap: () {
+                  DallyHaptics.tick();
+                  onErase();
+                },
+                child: SizedBox(
+                  width: 56,
+                  height: 56,
+                  child: Icon(
+                    Icons.backspace_outlined,
+                    size: 18,
+                    color: t.textMuted,
+                  ),
+                ),
+              ),
+            );
+          },
         ),
       );
 
-  Widget _notes(DallyTokens t) => Semantics(
-        button: true,
+  Widget _notes() => Semantics(
         toggled: pencilOn,
-        label: 'Notes',
-        child: GestureDetector(
-          onTap: onTogglePencil,
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 13),
-            decoration: BoxDecoration(
-              color: pencilOn ? t.accent : Colors.transparent,
-              borderRadius: Radii.pillBR,
-              border: pencilOn ? null : Border.all(color: t.border),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.edit_outlined, size: 16, color: pencilOn ? t.onAccent : t.textMuted),
-                const Gap.h(Insets.s2),
-                Text(pencilOn ? 'Notes on' : 'Notes',
-                    style: DallyType.bodyStrong.copyWith(
-                        fontSize: 13, color: pencilOn ? t.onAccent : t.textPrimary)),
-              ],
-            ),
-          ),
+        child: AppButton(
+          label: pencilOn ? 'Notes on' : 'Notes',
+          kind: pencilOn ? AppButtonKind.filled : AppButtonKind.outline,
+          leading: const Icon(Icons.edit_outlined),
+          compact: true,
+          onPressed: onTogglePencil,
         ),
       );
-
 }

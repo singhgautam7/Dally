@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../logic/avoider_core.dart';
@@ -133,13 +135,15 @@ class JumperPainter extends CustomPainter {
       }
     }
 
-    // The character is drawn into a saved layer so the Pixel notch can punch
-    // through it without taking the platforms with it.
     final box =
         Rect.fromLTWH(core.playerX, core.playerY, core.playerSize, core.playerSize);
-    canvas.saveLayer(box.inflate(2), Paint());
-    paintJumperCharacter(canvas, character, box, accent, facing: core.steer);
-    canvas.restore();
+    if (character == JumperCharacter.pixel) {
+      canvas.saveLayer(box.inflate(2), Paint());
+      paintJumperCharacter(canvas, character, box, accent, facing: core.steer);
+      canvas.restore();
+    } else {
+      paintJumperCharacter(canvas, character, box, accent, facing: core.steer);
+    }
 
     // An accent tick on the right edge marks the best run.
     if (bestHeight > 0 && core.height < bestHeight) {
@@ -206,6 +210,7 @@ class UpdraftPainter extends CustomPainter {
     required this.danger,
     required this.pulse,
     required this.edgeFlash,
+    this.reduceMotion = false,
   });
 
   final UpdraftCore core;
@@ -219,6 +224,9 @@ class UpdraftPainter extends CustomPainter {
 
   /// 0…1 of the single danger pass the arena edge takes on a crash.
   final double edgeFlash;
+
+  /// Suppresses decorative scale pulse while keeping flight physics identical.
+  final bool reduceMotion;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -244,8 +252,10 @@ class UpdraftPainter extends CustomPainter {
     // The token holds where it hit for a beat before the card appears; the sim
     // stops, so drawing it is the same code either way.
     final centre = Offset(core.tokenX, core.y);
-    // The round styles read the beat through a scale pulse instead of a tilt.
-    final grow = updraftTokenTilts(token) ? 1.0 : 1 + 0.14 * pulse;
+    // The round styles read the beat through a scale pulse instead of a tilt,
+    // suppressed when Reduce Motion is active.
+    final grow =
+        (updraftTokenTilts(token) || reduceMotion) ? 1.0 : 1 + 0.14 * pulse;
     final box = Rect.fromCenter(
         center: Offset.zero, width: core.tokenHeight * grow, height: core.tokenHeight * grow);
 
@@ -304,10 +314,12 @@ class TowerPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // The tower grows upward from the bottom; the camera holds the top few
-    // floors on screen once it is taller than the arena.
+    // The camera holds comfortable top headroom proportional to arena height.
     final totalHeight = core.floors.length * core.floorHeight;
-    final lift = totalHeight > size.height - 120 ? totalHeight - (size.height - 120) : 0.0;
+    final headroom = size.height * 0.25;
+    final lift = totalHeight > size.height - headroom
+        ? totalHeight - (size.height - headroom)
+        : 0.0;
 
     for (var i = 0; i < core.floors.length; i++) {
       final f = core.floors[i];
@@ -370,28 +382,47 @@ class RacerPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final laneWidth = size.width / RacerCore.lanes;
+    final trackWidth = math.min(size.width, 460.0);
+    final trackLeft = (size.width - trackWidth) / 2;
+    final laneWidth = trackWidth / RacerCore.lanes;
+    final dashPeriod = RacerCore.dashPeriodRef * core.travelScale;
+    final dashLen = dashPeriod * 0.45;
 
-    // Moving lane dashes are the only motion cue.
+    if (trackLeft > 0) {
+      final shoulderPaint = Paint()
+        ..color = border.withValues(alpha: 0.45)
+        ..strokeWidth = 1.5;
+      canvas.drawLine(
+        Offset(trackLeft, 0),
+        Offset(trackLeft, size.height),
+        shoulderPaint,
+      );
+      canvas.drawLine(
+        Offset(trackLeft + trackWidth, 0),
+        Offset(trackLeft + trackWidth, size.height),
+        shoulderPaint,
+      );
+    }
+
+    // Moving lane dashes scaled cleanly with travelScale so they never snap.
     final dash = Paint()
       ..color = border
       ..strokeWidth = 2
       ..strokeCap = StrokeCap.round;
     for (var l = 1; l < RacerCore.lanes; l++) {
-      final x = l * laneWidth;
-      for (var y = -60 + core.dashOffset; y < size.height; y += 60) {
-        canvas.drawLine(Offset(x, y), Offset(x, y + 28), dash);
+      final x = trackLeft + l * laneWidth;
+      for (var y = -dashPeriod + core.dashOffset; y < size.height; y += dashPeriod) {
+        canvas.drawLine(Offset(x, y), Offset(x, y + dashLen), dash);
       }
     }
 
     for (final b in core.blocks) {
       final rect = Rect.fromLTWH(
-        b.lane * laneWidth + laneWidth * 0.18,
+        trackLeft + b.lane * laneWidth + laneWidth * 0.18,
         b.y,
         laneWidth * 0.64,
         core.blockHeight,
       );
-      // Obstacles are outlined; the car is solid.
       canvas.drawRRect(
         RRect.fromRectAndRadius(rect, const Radius.circular(3)),
         Paint()
@@ -402,7 +433,7 @@ class RacerPainter extends CustomPainter {
     }
 
     final carRect = Rect.fromLTWH(
-      core.lane * laneWidth + laneWidth * 0.24,
+      trackLeft + core.lane * laneWidth + laneWidth * 0.24,
       size.height * RacerCore.carY,
       laneWidth * 0.52,
       core.blockHeight * 0.9,

@@ -2,10 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../theme/dally_tokens.dart';
 import '../theme/type_scale.dart';
+import 'app_icon_button.dart';
 
-/// A compact `‹ value ›` stepper for inline rows (e.g. the Minesweeper
-/// long-press duration in the pause sheet). Smaller than [OptionStepper], which
-/// is for full setup screens.
+/// Compact `< value >` stepper for inline settings rows, backed by [AppIconButton].
 class InlineStepper extends StatelessWidget {
   const InlineStepper({
     super.key,
@@ -26,7 +25,14 @@ class InlineStepper extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _chevron(Icons.chevron_left_rounded, onPrev, t, 'Decrease'),
+        AppIconButton(
+          icon: Icons.chevron_left_rounded,
+          semanticLabel: 'Decrease',
+          kind: AppIconButtonKind.plain,
+          glyphSize: 20,
+          visualSize: 40,
+          onPressed: onPrev,
+        ),
         SizedBox(
           width: width,
           child: Text(
@@ -35,22 +41,15 @@ class InlineStepper extends StatelessWidget {
             style: DallyType.monoChip.copyWith(color: t.textPrimary),
           ),
         ),
-        _chevron(Icons.chevron_right_rounded, onNext, t, 'Increase'),
+        AppIconButton(
+          icon: Icons.chevron_right_rounded,
+          semanticLabel: 'Increase',
+          kind: AppIconButtonKind.plain,
+          glyphSize: 20,
+          visualSize: 40,
+          onPressed: onNext,
+        ),
       ],
     );
   }
-
-  Widget _chevron(IconData icon, VoidCallback? onTap, DallyTokens t, String label) => Semantics(
-        button: true,
-        label: label,
-        child: InkResponse(
-          onTap: onTap,
-          radius: 20,
-          child: SizedBox(
-            width: 32,
-            height: 32,
-            child: Icon(icon, size: 20, color: onTap == null ? t.textFaint : t.textMuted),
-          ),
-        ),
-      );
 }

@@ -40,8 +40,8 @@ class JumperCore {
   }
 
   final DallyRandom rng;
-  final double arenaWidth;
-  final double arenaHeight;
+  double arenaWidth;
+  double arenaHeight;
 
   // ── Authored tuning, in reference units ──────────────────────────────────
 
@@ -118,17 +118,46 @@ class JumperCore {
     dead = false;
     height = 0;
     velocityY = jumpImpulse;
-    playerX = arenaWidth / 2;
+    playerX = arenaWidth / 2 - playerSize / 2;
     playerY = arenaHeight * 0.5;
-    // A guaranteed platform directly under the start, then the bands above it.
+    // A guaranteed platform directly under the player's feet (`playerY + playerSize`),
+    // then bands rising by `bandGap` above it so the very first bounce clears Band 1.
     final startWidth = platformWidthRef * scale;
+    final startY = playerY + playerSize;
     platforms.add(Platform(
-        x: playerX - startWidth / 2, y: playerY - playerSize, width: startWidth));
-    _topBand = playerY - playerSize;
-    _topBandX = playerX - startWidth / 2;
+        x: arenaWidth / 2 - startWidth / 2, y: startY, width: startWidth));
+    _topBand = startY;
+    _topBandX = arenaWidth / 2 - startWidth / 2;
     _topBandWidth = startWidth;
     for (var i = 1; i <= (arenaHeight / bandGap).ceil() + 4; i++) {
-      _addBand(playerY - playerSize - i * bandGap);
+      _addBand(startY - i * bandGap);
+    }
+  }
+
+  /// Preserves an in-flight climb when the arena resizes (e.g. tablet rotation).
+  void resize(double width, double height) {
+    if (width <= 0 || height <= 0) return;
+    final oldScale = scale;
+    final oldW = arenaWidth > 0 ? arenaWidth : width;
+    final oldH = arenaHeight > 0 ? arenaHeight : height;
+    final sx = width / oldW;
+    final sy = height / oldH;
+    arenaWidth = width;
+    arenaHeight = height;
+    final sRatio = oldScale > 0 ? scale / oldScale : 1.0;
+    playerX = (playerX * sx).clamp(0.0, math.max(0.0, width - playerSize));
+    playerY *= sy;
+    velocityY *= sRatio;
+    _topBand *= sy;
+    _topBandX *= sx;
+    _topBandWidth *= sRatio;
+    for (var i = 0; i < platforms.length; i++) {
+      final p = platforms[i];
+      platforms[i] = Platform(
+        x: p.x * sx,
+        y: p.y * sy,
+        width: p.width * sRatio,
+      );
     }
   }
 

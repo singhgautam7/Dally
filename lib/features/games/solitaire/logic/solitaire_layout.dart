@@ -13,9 +13,16 @@ import 'solitaire.dart';
 class SolitaireLayout {
   SolitaireLayout(this.game, this.size) {
     const gapRatio = 0.08;
-    cardWidth = size.width / (Solitaire.columns + gapRatio * (Solitaire.columns - 1));
+    final colsFactor = Solitaire.columns + gapRatio * (Solitaire.columns - 1);
+    final widthBased = size.width / colsFactor;
+    // Clamp by height so landscape tablets never overflow 8+ card stacks off
+    // the bottom edge, while phones keep full-width sizing.
+    final heightBased = size.height / 5.4;
+    cardWidth = math.max(12.0, math.min(widthBased, heightBased));
     gap = cardWidth * gapRatio;
     cardHeight = cardWidth * 1.42;
+    final totalWidth = Solitaire.columns * cardWidth + (Solitaire.columns - 1) * gap;
+    leftMargin = math.max(0.0, (size.width - totalWidth) / 2);
 
     final tallest = game.tableau.fold<int>(1, (m, c) => math.max(m, c.length));
     final available = size.height - cardHeight - gap * 2.2 - cardHeight;
@@ -33,20 +40,26 @@ class SolitaireLayout {
   late final double cardWidth;
   late final double cardHeight;
   late final double gap;
+  late final double leftMargin;
   late final double faceUpStep;
   late final double faceDownStep;
 
   double get tableauTop => cardHeight + gap * 2.2;
 
-  double _columnLeft(int column) => column * (cardWidth + gap);
+  double _columnLeft(int column) => leftMargin + column * (cardWidth + gap);
 
   Rect get stockRect => Rect.fromLTWH(_columnLeft(0), 0, cardWidth, cardHeight);
 
   Rect get wasteRect => Rect.fromLTWH(_columnLeft(1), 0, cardWidth, cardHeight);
 
-  /// Draw-3 fans the waste sideways so all three are visible.
-  Rect wasteCardRect(int fromTop) => wasteRect.translate(
-      -fromTop * cardWidth * 0.22, 0);
+  /// Draw-3 fans the waste rightward into empty column 2 so the stock stays
+  /// completely unobstructed and all three cards remain readable.
+  Rect wasteCardRect(int fromTop) {
+    final shown = math.min(game.drawCount, game.waste.length);
+    if (shown <= 1) return wasteRect;
+    final offsetIndex = (shown - 1 - fromTop).clamp(0, shown - 1);
+    return wasteRect.translate(offsetIndex * cardWidth * 0.24, 0);
+  }
 
   Rect foundationRect(int index) =>
       Rect.fromLTWH(_columnLeft(3 + index), 0, cardWidth, cardHeight);
@@ -97,7 +110,7 @@ class SolitaireLayout {
         if (visible.contains(point)) return CardRef(PileKind.tableau, c, i);
       }
     }
-    if (game.waste.isNotEmpty && wasteRect.contains(point)) {
+    if (game.waste.isNotEmpty && wasteCardRect(0).contains(point)) {
       return CardRef(PileKind.waste, 0, game.waste.length - 1);
     }
     for (var f = 0; f < 4; f++) {

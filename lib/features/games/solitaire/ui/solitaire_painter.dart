@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/spacing.dart';
 import '../../../../core/theme/type_scale.dart';
+import '../../../../core/util/glyph_cache.dart';
 import '../logic/cards.dart';
 import '../logic/solitaire.dart';
 import '../logic/solitaire_layout.dart';
@@ -273,10 +274,11 @@ void paintCardFace(
 
 void _paintText(Canvas canvas, Offset at, String text, double size, Color colour,
     {bool centred = false}) {
-  final tp = TextPainter(
-    text: TextSpan(
-        text: text, style: DallyType.monoChip.copyWith(fontSize: size, color: colour)),
-    textDirection: TextDirection.ltr,
-  )..layout();
-  tp.paint(canvas, centred ? at - Offset(tp.width / 2, tp.height / 2) : at);
+  GlyphCache.paint(
+    canvas,
+    at,
+    text,
+    DallyType.monoChip.copyWith(fontSize: size, color: colour),
+    centred: centred,
+  );
 }

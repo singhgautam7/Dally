@@ -382,7 +382,7 @@ class _PlayFrogScreenState extends ConsumerState<PlayFrogScreen>
             available: Size(constraints.maxWidth, constraints.maxHeight),
             cols: horizontal ? _game.length : 1,
             rows: horizontal ? 1 : _game.length,
-            floor: 52,
+            floor: horizontal ? 40 : 52,
             cap: 120,
           );
           // Cells stay square. Spreading them across the width the badges
@@ -403,18 +403,25 @@ class _PlayFrogScreenState extends ConsumerState<PlayFrogScreen>
             flight: _flight,
             shake: _shake,
           );
-          // Centred: the slot is wider than the lane, and a bare SizedBox
-          // inside it is pinned to the left by the tight constraints it is
-          // handed.
-          return Center(
-            child: GestureDetector(
-              onTapUp: (d) => _tap(painter.indexAt(d.localPosition)),
-              child: SizedBox(
-                width: horizontal ? fit.width : fit.cell,
-                height: horizontal ? fit.cell : fit.height,
-                child: CustomPaint(painter: painter),
-              ),
+          final laneBox = GestureDetector(
+            onTapUp: (d) => _tap(painter.indexAt(d.localPosition)),
+            child: SizedBox(
+              width: horizontal ? fit.width : fit.cell,
+              height: horizontal ? fit.cell : fit.height,
+              child: CustomPaint(painter: painter),
             ),
+          );
+          final needsScroll = (horizontal && fit.width > constraints.maxWidth) ||
+              (!horizontal && fit.height > constraints.maxHeight);
+          // Centred when it fits; scrollable on dense horizontal/vertical boards
+          // so narrow landscape phones never overflow.
+          return Center(
+            child: needsScroll
+                ? SingleChildScrollView(
+                    scrollDirection: horizontal ? Axis.horizontal : Axis.vertical,
+                    child: laneBox,
+                  )
+                : laneBox,
           );
         },
       );

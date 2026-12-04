@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -7,6 +9,8 @@ import '../../../../core/game/session_recorder.dart';
 import '../../../../core/services/haptics.dart';
 import '../../../../core/storage/game_session.dart';
 import '../../../../core/theme/dally_tokens.dart';
+import '../../../../core/motion/pressable.dart';
+import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/game_exit.dart';
 import '../../../../core/theme/spacing.dart';
 import '../../../../core/theme/type_scale.dart';
@@ -47,6 +51,9 @@ class _PlayTargetScreenState extends ConsumerState<PlayTargetScreen>
   MathOp? _pendingOp;
   Color? _feedback;
   bool _finished = false;
+  bool _locking = false;
+  int _sessionGen = 0;
+  Timer? _advanceTimer;
 
   MathDifficulty get _difficulty => ref.read(mathDifficultyProvider);
 
@@ -59,11 +66,16 @@ class _PlayTargetScreenState extends ConsumerState<PlayTargetScreen>
 
   @override
   void dispose() {
+    _sessionGen++;
+    _advanceTimer?.cancel();
     disposeClock();
     super.dispose();
   }
 
   void _start() {
+    _sessionGen++;
+    _advanceTimer?.cancel();
+    _locking = false;
     _session = MathSession(limit: const QuestionLimit(_puzzles));
     _startedAt = DateTime.now();
     _finished = false;
@@ -88,7 +100,7 @@ class _PlayTargetScreenState extends ConsumerState<PlayTargetScreen>
       _expression.isEmpty ? null : evalExpression(_expression);
 
   void _tapTile(int index) {
-    if (_finished || _usedTiles.contains(index)) return;
+    if (_finished || _locking || _usedTiles.contains(index)) return;
     final value = _puzzle.numbers[index];
     setState(() {
       _usedTiles.add(index);
@@ -108,18 +120,22 @@ class _PlayTargetScreenState extends ConsumerState<PlayTargetScreen>
 
   void _checkReached() {
     final value = _runningValue;
-    if (value == null || value != _puzzle.target) return;
+    if (value == null || value != _puzzle.target || _locking) return;
     final check = checkTargetAttempt(_expression, _puzzle.numbers);
     if (!check.valid) return;
 
+    _locking = true;
     _session.answer(
       wasCorrect: true,
       responseMillis: DateTime.now().difference(_questionAt).inMilliseconds,
     );
     Haptics.light(ref);
     setState(() => _feedback = context.tokens.success);
-    Future<void>.delayed(const Duration(milliseconds: 400), () {
-      if (!mounted) return;
+    final gen = _sessionGen;
+    _advanceTimer?.cancel();
+    _advanceTimer = Timer(const Duration(milliseconds: 400), () {
+      if (!mounted || _sessionGen != gen) return;
+      _locking = false;
       setState(() => _feedback = null);
       if (_session.isOver) {
         _finish();
@@ -130,7 +146,8 @@ class _PlayTargetScreenState extends ConsumerState<PlayTargetScreen>
   }
 
   void _giveUp() {
-    if (_finished) return;
+    if (_finished || _locking) return;
+    _locking = true;
     _session.answer(
       wasCorrect: false,
       responseMillis: DateTime.now().difference(_questionAt).inMilliseconds,
@@ -142,8 +159,11 @@ class _PlayTargetScreenState extends ConsumerState<PlayTargetScreen>
       ),
     );
     setState(() => _feedback = context.tokens.danger);
-    Future<void>.delayed(const Duration(milliseconds: 200), () {
-      if (!mounted) return;
+    final gen = _sessionGen;
+    _advanceTimer?.cancel();
+    _advanceTimer = Timer(const Duration(milliseconds: 200), () {
+      if (!mounted || _sessionGen != gen) return;
+      _locking = false;
       setState(() => _feedback = null);
       if (_session.isOver) {
         _finish();
@@ -280,17 +300,19 @@ class _PlayTargetScreenState extends ConsumerState<PlayTargetScreen>
           Row(
             children: [
               Expanded(
-                child: TextButton(
+                child: AppButton(
+                  label: 'Clear',
+                  kind: AppButtonKind.text,
+                  compact: true,
                   onPressed: () => setState(_clearWorking),
-                  child: Text('Clear',
-                      style: DallyType.body.copyWith(fontSize: 13, color: t.textMuted)),
                 ),
               ),
               Expanded(
-                child: TextButton(
+                child: AppButton(
+                  label: 'Skip',
+                  kind: AppButtonKind.text,
+                  compact: true,
                   onPressed: _giveUp,
-                  child: Text('Skip',
-                      style: DallyType.body.copyWith(fontSize: 13, color: t.textMuted)),
                 ),
               ),
             ],
@@ -319,24 +341,29 @@ class _Tile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return Material(
-      color: selected ? t.accent : t.surfaceAlt,
-      borderRadius: Radii.cellBR,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        // Used tiles grey in place — they never disappear or reflow.
-        onTap: used ? null : onTap,
-        child: SizedBox(
-          width: expand ? null : 58,
-          height: 52,
-          child: Center(
-            child: Text(label,
-                style: DallyType.monoChip.copyWith(
-                  fontSize: 20,
-                  color: used
-                      ? t.textFaint
-                      : (selected ? t.onAccent : t.textPrimary),
-                )),
+    return Pressable(
+      kind: PressKind.button,
+      enabled: !used,
+      restRadius: Radii.cell,
+      pressedRadius: 6,
+      builder: (context, radius, _) => Material(
+        color: selected ? t.accent : t.surfaceAlt,
+        borderRadius: BorderRadius.circular(radius),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: used ? null : onTap,
+          child: SizedBox(
+            width: expand ? null : 58,
+            height: 52,
+            child: Center(
+              child: Text(label,
+                  style: DallyType.monoChip.copyWith(
+                    fontSize: 20,
+                    color: used
+                        ? t.textFaint
+                        : (selected ? t.onAccent : t.textPrimary),
+                  )),
+            ),
           ),
         ),
       ),

@@ -15,12 +15,23 @@ void main() {
         config: SolitaireConfig(drawCount: draw),
       );
 
-  for (final size in const [Size(320, 568), Size(360, 640), Size(430, 932)]) {
+  for (final size in const [
+    Size(320, 568),
+    Size(360, 640),
+    Size(430, 932),
+    Size(800, 1280),
+    Size(1280, 800),
+  ]) {
     testWidgets('the table lays out at ${size.width}×${size.height}',
         (tester) async {
       await pumpGameScreen(tester, screen(1), size: size);
       expect(tester.takeException(), isNull);
       expect(find.textContaining('Drag a card'), findsOneWidget);
+      final boardSize = tester.getSize(find.byType(CustomPaint).last);
+      final state = tester.state(find.byType(PlaySolitaireScreen));
+      final game = (state as dynamic).gameForTest as Solitaire;
+      final layout = SolitaireLayout(game, boardSize);
+      expect(layout.requiredHeight, lessThanOrEqualTo(boardSize.height + 1));
     });
   }
 

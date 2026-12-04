@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -89,6 +90,7 @@ class _PlayDiceScreenState extends ConsumerState<PlayDiceScreen>
     Sounds.play(ref, Sfx.diceRoll);
 
     if (readReduceMotion(context, ref)) {
+      _countUp.value = 1;
       setState(() {
         _values = values;
         _shown = values;
@@ -168,7 +170,8 @@ class _PlayDiceScreenState extends ConsumerState<PlayDiceScreen>
       ),
       result: LayoutBuilder(
         builder: (context, constraints) {
-          final side = (constraints.maxWidth).clamp(0.0, 330.0);
+          final maxH = constraints.maxHeight.isFinite ? constraints.maxHeight - 104 : 330.0;
+          final side = math.min(constraints.maxWidth, maxH).clamp(110.0, 330.0);
           return Column(
             mainAxisSize: MainAxisSize.min,
             children: [

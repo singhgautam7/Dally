@@ -94,8 +94,11 @@ class _PlayMinesweeperScreenState extends ConsumerState<PlayMinesweeperScreen>
     }
   }
 
+  int _rippleGen = 0;
+
   @override
   void dispose() {
+    _rippleGen++;
     _pressTimer?.cancel();
     disposeClock();
     super.dispose();
@@ -144,11 +147,14 @@ class _PlayMinesweeperScreenState extends ConsumerState<PlayMinesweeperScreen>
       if (_cascadeRings.isNotEmpty) setState(() => _cascadeRings = const {});
       return;
     }
+    final gen = ++_rippleGen;
     _cascadeRings = rings;
     _cascadeDepth = deepest;
     final ms = math.min(320, 24 * (deepest + 1));
     play(MotionPreset.appear, duration: Duration(milliseconds: ms)).then((_) {
-      if (mounted) setState(() => _cascadeRings = const {});
+      if (mounted && _rippleGen == gen) {
+        setState(() => _cascadeRings = const {});
+      }
     });
   }
 
@@ -206,6 +212,7 @@ class _PlayMinesweeperScreenState extends ConsumerState<PlayMinesweeperScreen>
   }
 
   void _restart() {
+    _rippleGen++;
     setState(() {
       _board = MinesweeperBoard(
           width: _c.width,
@@ -216,6 +223,8 @@ class _PlayMinesweeperScreenState extends ConsumerState<PlayMinesweeperScreen>
       _gameOver = false;
       _won = false;
       _explodedIndex = -1;
+      _cascadeRings = const {};
+      _cascadeDepth = 0;
     });
     _clockBase = 0;
     _startedAt = DateTime.now();

@@ -125,7 +125,8 @@ class _SetupDotsScreenState extends ConsumerState<SetupDotsScreen> {
     return SetupScaffold(
       title: 'Dots & Boxes',
       startLabel: 'Start',
-      onStart: _namesDistinct ? _start : () {},
+      onStart: _start,
+      startEnabled: _namesDistinct,
       onHowToPlay: () => openHowTo(context, ref,
           moduleId: widget.moduleId, subtitle: '$_cols×$_rows'),
       bestLine: _seriesLine(agg),

@@ -87,7 +87,10 @@ class _PlaySnakesScreenState extends ConsumerState<PlaySnakesScreen>
     super.dispose();
   }
 
+  int _walkGen = 0;
+
   void _reset() {
+    _walkGen++;
     final random = ref.read(randomProvider);
     _game = SnakesAndLaddersGame(
       playerCount: widget.config.playerCount,
@@ -101,6 +104,7 @@ class _PlaySnakesScreenState extends ConsumerState<PlaySnakesScreen>
     _startedAt = DateTime.now();
     _recorded = false;
     _busy = false;
+    _walking = -1;
     _riding = null;
     _lastFace = null;
     _climbs = 0;
@@ -112,6 +116,7 @@ class _PlaySnakesScreenState extends ConsumerState<PlaySnakesScreen>
 
   Future<void> _roll() async {
     if (_busy || _game.isFinished) return;
+    final gen = _walkGen;
     _busy = true;
     final turn = _game.roll(ref.read(randomProvider));
     _lastFace = turn.face;
@@ -125,7 +130,7 @@ class _PlaySnakesScreenState extends ConsumerState<PlaySnakesScreen>
       setState(() => _strip = '${widget.config.nameOf(turn.player)} rolls ${turn.face}');
       await play(MotionPreset.move,
           duration: Motion.quick * math.max(1, turn.face));
-      if (!mounted) return;
+      if (!mounted || _walkGen != gen) return;
       _walking = -1;
       _drawn[turn.player] = turn.landed.toDouble();
     } else {
@@ -144,13 +149,13 @@ class _PlaySnakesScreenState extends ConsumerState<PlaySnakesScreen>
       });
       link.isLadder ? _climbs++ : _slides++;
       await play(MotionPreset.move, duration: Motion.medium);
-      if (!mounted) return;
+      if (!mounted || _walkGen != gen) return;
       _riding = null;
       _drawn[turn.player] = link.to.toDouble();
     }
 
     _busy = false;
-    if (!mounted) return;
+    if (!mounted || _walkGen != gen) return;
     setState(() {
       _drawn[turn.player] = turn.to.toDouble();
       if (turn.won) {

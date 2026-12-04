@@ -18,11 +18,12 @@ class Floor {
 /// screen at any size. They used to be absolute pixels, and a landscape tablet
 /// got a 7-second sweep of a sliver a tenth of the width — a different game.
 class TowerCore {
-  TowerCore({required this.arenaWidth}) {
+  TowerCore({required this.arenaWidth, this.arenaHeight = 560}) {
     sweepWidth = startWidth;
   }
 
-  final double arenaWidth;
+  double arenaWidth;
+  double arenaHeight;
 
   // ── Authored tuning, in reference units ──────────────────────────────────
 
@@ -38,11 +39,12 @@ class TowerCore {
   /// by elapsed sim time rather than a floor count, so it is smooth.
   static const double speedRamp = 0.9;
 
-  /// What one reference unit costs on this arena. The sweep is horizontal, so
-  /// there is only one axis to answer to.
+  /// Floor thickness scales vertically with arena height so landscape tablets
+  /// never stretch floors 3.5x vertically.
   double get travelScale => axisScale(arenaWidth, kReferenceArena.width);
+  double get verticalScale => axisScale(arenaHeight, kReferenceArena.height);
 
-  double get floorHeight => floorHeightRef * travelScale;
+  double get floorHeight => floorHeightRef * verticalScale;
   double get startWidth => startWidthRef * travelScale;
   double get widenStep => widenStepRef * travelScale;
   double get perfectTolerance => perfectToleranceRef * travelScale;
@@ -58,7 +60,8 @@ class TowerCore {
   /// Three consecutive perfect drops widen the block one step — the only accent
   /// flash in the game.
   int perfectRun = 0;
-  bool justWidened = false;
+  double _flashLeft = 0;
+  bool get justWidened => _flashLeft > 0;
 
   int get score => floors.length;
 
@@ -80,13 +83,33 @@ class TowerCore {
     direction = 1;
     dead = false;
     perfectRun = 0;
-    justWidened = false;
+    _flashLeft = 0;
     _elapsed = 0;
+  }
+
+  /// Preserves the active stack proportionally when the arena resizes.
+  void resize(double width, double height) {
+    if (width <= 0 || height <= 0) return;
+    final oldW = arenaWidth > 0 ? arenaWidth : width;
+    final sx = width / oldW;
+    arenaWidth = width;
+    arenaHeight = height;
+    for (var i = 0; i < floors.length; i++) {
+      floors[i] = Floor(
+        left: floors[i].left * sx,
+        width: floors[i].width * sx,
+      );
+    }
+    sweepLeft *= sx;
+    sweepWidth *= sx;
   }
 
   void step(double dt) {
     if (dead) return;
     _elapsed += dt;
+    if (_flashLeft > 0) {
+      _flashLeft = (_flashLeft - dt).clamp(0.0, 1.0);
+    }
     sweepLeft += direction * speed * dt;
     if (sweepLeft <= 0) {
       sweepLeft = 0;
@@ -101,7 +124,7 @@ class TowerCore {
   /// zero means the drop missed entirely and the run is over.
   double drop() {
     if (dead) return 0;
-    justWidened = false;
+    _flashLeft = 0;
     final below = floors.last;
     final left = sweepLeft > below.left ? sweepLeft : below.left;
     final right = (sweepLeft + sweepWidth) < below.right ? sweepLeft + sweepWidth : below.right;
@@ -121,7 +144,7 @@ class TowerCore {
       // One step wider, never past where it started.
       width = (width + widenStep).clamp(0.0, startWidth);
       perfectRun = 0;
-      justWidened = true;
+      _flashLeft = 0.35;
     }
 
     floors.add(Floor(left: left, width: width));

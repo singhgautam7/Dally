@@ -246,8 +246,12 @@ class _PlayFourScreenState extends ConsumerState<PlayFourScreen>
       ),
       board: LayoutBuilder(
         builder: (context, constraints) {
+          // Estimate topGutter room (held disc strip ~= one cell height) so
+          // fit.height + painter.topGutter never overflows landscape constraints.
+          final cellBudgetH =
+              constraints.maxHeight * (widget.config.rows / (widget.config.rows + 1.0));
           final fit = fitBoard(
-            available: Size(constraints.maxWidth, constraints.maxHeight),
+            available: Size(constraints.maxWidth, cellBudgetH),
             cols: widget.config.cols,
             rows: widget.config.rows,
             floor: 30,

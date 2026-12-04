@@ -104,7 +104,9 @@ class _QuickPlayScaffoldState extends ConsumerState<QuickPlayScaffold> {
                 IgnorePointer(
                   ignoring: widget.busy,
                   child: AnimatedOpacity(
-                    duration: Motion.fade,
+                    duration: reduceMotionEnabled(context, ref)
+                        ? Duration.zero
+                        : Motion.fade,
                     opacity: widget.busy ? 0.4 : 1,
                     child: widget.controls,
                   ),

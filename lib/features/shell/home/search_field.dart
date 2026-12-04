@@ -3,14 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/game/game_category.dart';
 import '../../../core/game/game_module.dart';
+import '../../../core/motion/pressable.dart';
 import '../../../core/theme/dally_tokens.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/type_scale.dart';
+import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/dally_empty_state.dart';
+import '../../../core/widgets/fields.dart';
 import '../../../core/widgets/filter_chip_pill.dart';
 import '../../../core/widgets/game_tile.dart';
 import 'home_filter.dart';
-import '../../../core/widgets/dally_tooltip.dart';
 
 /// The 42px search pill plus Cancel, replacing the top bar in search mode. The
 /// grid stays in place behind it; Cancel restores the bar and any prior filter.
@@ -44,67 +46,31 @@ class _SearchBarRowState extends ConsumerState<SearchBarRow> {
 
   @override
   Widget build(BuildContext context) {
-    final t = context.tokens;
-    final query = ref.watch(searchQueryProvider);
+    ref.watch(searchQueryProvider);
     return Row(
       children: [
         Expanded(
-          child: Container(
-            height: 42,
-            padding: const EdgeInsets.symmetric(horizontal: Insets.s3 + 2),
-            decoration: BoxDecoration(
-              color: t.surface,
-              borderRadius: Radii.pillBR,
-              border: Border.all(color: _focus.hasFocus ? t.accent : t.border),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.search_rounded, size: 18, color: t.textFaint),
-                const Gap.h(Insets.s2),
-                Expanded(
-                  child: TextField(
-                    controller: _controller,
-                    focusNode: _focus,
-                    textInputAction: TextInputAction.search,
-                    style: DallyType.body.copyWith(fontSize: 15, color: t.textPrimary),
-                    cursorColor: t.accent,
-                    decoration: InputDecoration(
-                      isDense: true,
-                      border: InputBorder.none,
-                      hintText: 'Search games',
-                      hintStyle: DallyType.body.copyWith(fontSize: 15, color: t.textFaint),
-                    ),
-                    onChanged: (v) {
-                      ref.read(searchQueryProvider.notifier).set(v);
-                      setState(() {});
-                    },
-                  ),
-                ),
-                if (query.isNotEmpty)
-                  Semantics(
-                    button: true,
-                    label: 'Clear search',
-                    child: DallyTooltip(
-                      message: 'Clear search',
-                      child: GestureDetector(
-                        onTap: () {
-                          _controller.clear();
-                          ref.read(searchQueryProvider.notifier).clear();
-                          setState(() {});
-                        },
-                        child: Icon(Icons.close_rounded, size: 18, color: t.textMuted),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
+          child: AppSearchField(
+            controller: _controller,
+            focusNode: _focus,
+            hintText: 'Search games',
+            onChanged: (v) {
+              ref.read(searchQueryProvider.notifier).set(v);
+              setState(() {});
+            },
+            onClear: () {
+              ref.read(searchQueryProvider.notifier).clear();
+              setState(() {});
+            },
           ),
         ),
-        const Gap.h(Insets.s3),
-        GestureDetector(
-          onTap: widget.onCancel,
-          child: Text('Cancel',
-              style: DallyType.bodyStrong.copyWith(fontSize: 14, color: t.accent)),
+        const Gap.h(Insets.s2),
+        AppButton(
+          label: 'Cancel',
+          kind: AppButtonKind.text,
+          fullWidth: false,
+          compact: true,
+          onPressed: widget.onCancel,
         ),
       ],
     );
@@ -156,6 +122,8 @@ class SearchResults extends ConsumerWidget {
     final tiles = hits.where((h) => h.isNameMatch).toList();
     final weak = hits.where((h) => !h.isNameMatch).toList();
 
+    final width = MediaQuery.sizeOf(context).width;
+    final cols = width >= 840 ? 4 : (width >= 580 ? 3 : 2);
     return CustomScrollView(
       physics: const BouncingScrollPhysics(),
       slivers: [
@@ -168,8 +136,8 @@ class SearchResults extends ConsumerWidget {
         ),
         if (tiles.isNotEmpty)
           SliverGrid(
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: cols,
               mainAxisSpacing: Insets.s3,
               crossAxisSpacing: Insets.s3,
               mainAxisExtent: 132,
@@ -219,21 +187,27 @@ class _WeakRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return InkWell(
-      onTap: () => onOpen(hit.module),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: Insets.s3),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(hit.module.title,
-                  style: DallyType.bodyStrong.copyWith(fontSize: 15, color: t.textPrimary)),
+    return Pressable(
+      kind: PressKind.row,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => onOpen(hit.module),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: Insets.s3),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(hit.module.title,
+                      style: DallyType.bodyStrong.copyWith(fontSize: 15, color: t.textPrimary)),
+                ),
+                Text(hit.matchedOn,
+                    style: DallyType.body.copyWith(fontSize: 12, color: t.accent)),
+                const Gap.h(Insets.s2),
+                Icon(Icons.chevron_right_rounded, size: 18, color: t.textFaint),
+              ],
             ),
-            Text(hit.matchedOn,
-                style: DallyType.body.copyWith(fontSize: 12, color: t.accent)),
-            const Gap.h(Insets.s2),
-            Icon(Icons.chevron_right_rounded, size: 18, color: t.textFaint),
-          ],
+          ),
         ),
       ),
     );

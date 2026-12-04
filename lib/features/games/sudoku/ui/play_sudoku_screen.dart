@@ -63,6 +63,9 @@ class _PlaySudokuScreenState extends ConsumerState<PlaySudokuScreen>
   DateTime _startedAt = DateTime.now();
 
   @override
+  bool get notifyEachSecond => false;
+
+  @override
   void initState() {
     super.initState();
     initClock();
@@ -311,8 +314,16 @@ class _PlaySudokuScreenState extends ConsumerState<PlaySudokuScreen>
       ended: _solved,
       progressSaved: true,
       statusBar: Center(
-        child: Text(formatClock(_displaySeconds),
-            style: DallyType.monoLg.copyWith(fontSize: 26, color: _solved ? t.success : t.textPrimary)),
+        child: ValueListenableBuilder<int>(
+          valueListenable: clockTick,
+          builder: (_, _, _) => Text(
+            formatClock(_displaySeconds),
+            style: DallyType.monoLg.copyWith(
+              fontSize: 26,
+              color: _solved ? t.success : t.textPrimary,
+            ),
+          ),
+        ),
       ),
       board: _Board(
         givens: _givens,
@@ -401,11 +412,12 @@ class _Board extends StatelessWidget {
     final selVal = selected >= 0 ? _value(selected) : 0;
     return LayoutBuilder(
       builder: (context, c) {
-        final s = math.min(c.maxWidth, c.maxHeight);
+        final s = math.min(math.min(c.maxWidth, c.maxHeight), 580.0);
         final cell = s / 9;
-        return SizedBox.square(
-          dimension: s,
-          child: Transform.scale(
+        return Center(
+          child: SizedBox.square(
+            dimension: s,
+            child: Transform.scale(
             scale: boardScale,
             child: Container(
             decoration: BoxDecoration(
@@ -438,6 +450,7 @@ class _Board extends StatelessWidget {
                     ),
                   ),
               ],
+            ),
             ),
             ),
           ),

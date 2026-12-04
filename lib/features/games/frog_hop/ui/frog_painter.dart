@@ -97,16 +97,21 @@ class FrogPainter extends CustomPainter {
     }
 
     // Legal targets for the selected piece, drawn the moment it is touched.
-    for (final move in targets) {
-      final centre = centreOf(move.to);
-      final side = game.at(selected!)!;
-      canvas.drawCircle(
-        centre,
-        _pieceRadius * (move.kind == FrogMoveKind.jump ? 0.42 : 0.3),
-        Paint()
-          ..color = identities[side.index].color.withValues(alpha: 0.55)
-          ..isAntiAlias = true,
-      );
+    final sel = selected;
+    if (sel != null) {
+      final side = game.at(sel);
+      if (side != null) {
+        for (final move in targets) {
+          final centre = centreOf(move.to);
+          canvas.drawCircle(
+            centre,
+            _pieceRadius * (move.kind == FrogMoveKind.jump ? 0.42 : 0.3),
+            Paint()
+              ..color = identities[side.index].color.withValues(alpha: 0.55)
+              ..isAntiAlias = true,
+          );
+        }
+      }
     }
 
     final travelling = flight?.$1;

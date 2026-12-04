@@ -10,6 +10,7 @@ import '../../../../core/game/game_registry.dart';
 import '../../../../core/game/session_recorder.dart';
 import '../../../../core/game/how_to_launcher.dart';
 import '../../../../core/app_providers.dart';
+import '../../../../core/motion/pressable.dart';
 import '../../../../core/services/haptics.dart';
 import '../../../../core/theme/dally_tokens.dart';
 import '../../../../core/theme/motion.dart';
@@ -71,8 +72,10 @@ class _PlayChessScreenState extends ConsumerState<PlayChessScreen>
   late bool _p1White;
   int _whiteMs = 0;
   int _blackMs = 0;
+  final ValueNotifier<(int, int)> _clockNotifier = ValueNotifier((0, 0));
   Timer? _clock;
   bool _clockStarted = false;
+  int _moveGen = 0;
   String? _outcomeText;
   DateTime _startedAt = DateTime.now();
 
@@ -87,6 +90,7 @@ class _PlayChessScreenState extends ConsumerState<PlayChessScreen>
     };
     _whiteMs = widget.config.time.seconds * 1000;
     _blackMs = widget.config.time.seconds * 1000;
+    _clockNotifier.value = (_whiteMs, _blackMs);
 
     // A save belongs to the time control it was played under — its stored
     // clocks are that game's clocks. Restoring a no-clock game's `whiteMs: 0`
@@ -101,6 +105,7 @@ class _PlayChessScreenState extends ConsumerState<PlayChessScreen>
         if (save.lastFrom >= 0) _last = (Square(save.lastFrom), Square(save.lastTo));
         _whiteMs = save.whiteMs;
         _blackMs = save.blackMs;
+        _clockNotifier.value = (_whiteMs, _blackMs);
         _p1White = save.p1White;
       } catch (_) {
         _pos = Chess.initial;
@@ -119,7 +124,9 @@ class _PlayChessScreenState extends ConsumerState<PlayChessScreen>
 
   @override
   void dispose() {
+    _moveGen++;
     _clock?.cancel();
+    _clockNotifier.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -169,15 +176,15 @@ class _PlayChessScreenState extends ConsumerState<PlayChessScreen>
     _clockStarted = true;
     _clock = Timer.periodic(const Duration(milliseconds: 250), (_) {
       if (_outcomeText != null) return;
-      setState(() {
-        if (_pos.turn == Side.white) {
-          _whiteMs = math.max(0, _whiteMs - 250);
-          if (_whiteMs == 0) _timeout(Side.white);
-        } else {
-          _blackMs = math.max(0, _blackMs - 250);
-          if (_blackMs == 0) _timeout(Side.black);
-        }
-      });
+      if (_pos.turn == Side.white) {
+        _whiteMs = math.max(0, _whiteMs - 250);
+        _clockNotifier.value = (_whiteMs, _blackMs);
+        if (_whiteMs == 0) _timeout(Side.white);
+      } else {
+        _blackMs = math.max(0, _blackMs - 250);
+        _clockNotifier.value = (_whiteMs, _blackMs);
+        if (_blackMs == 0) _timeout(Side.black);
+      }
     });
   }
 
@@ -298,8 +305,9 @@ class _PlayChessScreenState extends ConsumerState<PlayChessScreen>
     // The piece travels; the taken one shrinks out beneath it. When that lands,
     // a king left in check shakes — the one thing on this board the player must
     // not miss.
+    final gen = ++_moveGen;
     play(MotionPreset.move).then((_) {
-      if (!mounted) return;
+      if (!mounted || _moveGen != gen) return;
       setState(() {
         _slides = const [];
         _taken = null;
@@ -308,7 +316,7 @@ class _PlayChessScreenState extends ConsumerState<PlayChessScreen>
       if (_pos.isCheck && !_pos.isGameOver) {
         _checkShake = _pos.board.kingOf(_pos.turn);
         play(MotionPreset.shake).then((_) {
-          if (mounted) setState(() => _checkShake = null);
+          if (mounted && _moveGen == gen) setState(() => _checkShake = null);
         });
       }
     });
@@ -414,7 +422,9 @@ class _PlayChessScreenState extends ConsumerState<PlayChessScreen>
   }
 
   void _restart() {
+    _moveGen++;
     _stopClock();
+    _clockPausedByLifecycle = false;
     setState(() {
       _pos = Chess.initial;
       _history.clear();
@@ -423,9 +433,14 @@ class _PlayChessScreenState extends ConsumerState<PlayChessScreen>
       _markers = SquareSet.empty;
       _last = null;
       _promo = null;
+      _slides = const [];
+      _taken = null;
+      _takenAt = null;
+      _checkShake = null;
       _outcomeText = null;
       _whiteMs = widget.config.time.seconds * 1000;
       _blackMs = widget.config.time.seconds * 1000;
+      _clockNotifier.value = (_whiteMs, _blackMs);
     });
     _startedAt = DateTime.now();
     ref.read(statsRepositoryProvider).increment('${widget.moduleId}.gamesPlayed');
@@ -491,7 +506,7 @@ class _PlayChessScreenState extends ConsumerState<PlayChessScreen>
           p1White: _p1White,
           captured: side == Side.white ? mat.byWhite : mat.byBlack,
           style: style,
-          clockMs: _hasClock ? (side == Side.white ? _whiteMs : _blackMs) : null,
+          clockListenable: _hasClock ? _clockNotifier : null,
           active: _outcomeText == null && _pos.turn == side,
         );
 
@@ -637,7 +652,7 @@ class _PlayerBar extends StatelessWidget {
     required this.p1White,
     required this.captured,
     required this.style,
-    required this.clockMs,
+    required this.clockListenable,
     required this.active,
   });
 
@@ -645,7 +660,7 @@ class _PlayerBar extends StatelessWidget {
   final bool p1White;
   final List<Role> captured; // opponent pieces this side has taken
   final PieceStyle style;
-  final int? clockMs;
+  final ValueNotifier<(int, int)>? clockListenable;
   final bool active;
 
   @override
@@ -668,37 +683,41 @@ class _PlayerBar extends StatelessWidget {
               captured.isEmpty
                   ? Text('No captures',
                       style: DallyType.body.copyWith(fontSize: 11, color: t.textFaint))
-                  : SizedBox(
-                      height: 16,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          for (final r in captured)
-                            SizedBox(
-                              width: 15,
-                              height: 16,
-                              child: PieceGlyph(
-                                  piece: Piece(color: capturedSide, role: r),
-                                  style: PieceStyle.classic,
-                                  size: 16),
-                            ),
-                        ],
-                      ),
+                  : Wrap(
+                      spacing: 1,
+                      runSpacing: 2,
+                      children: [
+                        for (final r in captured)
+                          SizedBox(
+                            width: 15,
+                            height: 16,
+                            child: PieceGlyph(
+                                piece: Piece(color: capturedSide, role: r),
+                                style: PieceStyle.classic,
+                                size: 16),
+                          ),
+                      ],
                     ),
             ],
           ),
         ),
-        if (clockMs != null)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              color: active ? t.accent.withValues(alpha: 0.16) : (isWhite ? t.surfaceAlt : t.surface),
-              borderRadius: BorderRadius.circular(8),
-              border: t.surfaceNeedsOutline ? Border.all(color: t.border) : null,
-            ),
-            child: Text(formatClock(clockMs! ~/ 1000),
-                style: DallyType.monoLg.copyWith(
-                    fontSize: 18, color: active ? t.textPrimary : t.textFaint)),
+        if (clockListenable != null)
+          ValueListenableBuilder<(int, int)>(
+            valueListenable: clockListenable!,
+            builder: (_, pair, _) {
+              final ms = isWhite ? pair.$1 : pair.$2;
+              return Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: active ? t.accent.withValues(alpha: 0.16) : (isWhite ? t.surfaceAlt : t.surface),
+                  borderRadius: BorderRadius.circular(8),
+                  border: t.surfaceNeedsOutline ? Border.all(color: t.border) : null,
+                ),
+                child: Text(formatClock(ms ~/ 1000),
+                    style: DallyType.monoLg.copyWith(
+                        fontSize: 18, color: active ? t.textPrimary : t.textFaint)),
+              );
+            },
           ),
       ],
     );
@@ -1024,20 +1043,33 @@ class _PromotionPicker extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
               for (final r in roles)
-                GestureDetector(
-                  onTap: () => onPick(r),
-                  child: Container(
-                    width: 60,
-                    height: 60,
-                    decoration: BoxDecoration(
+                Semantics(
+                  button: true,
+                  label: 'Promote to ${r.name}',
+                  child: Pressable(
+                    kind: PressKind.card,
+                    child: Material(
                       color: t.surface,
-                      borderRadius: Radii.containerBR,
-                      border: Border.all(color: t.border),
-                    ),
-                    child: PieceGlyph(
-                      piece: Piece(color: white ? Side.white : Side.black, role: r),
-                      style: style,
-                      size: 44,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: Radii.containerBR,
+                        side: BorderSide(color: t.border),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () => onPick(r),
+                        child: SizedBox(
+                          width: 60,
+                          height: 60,
+                          child: PieceGlyph(
+                            piece: Piece(
+                              color: white ? Side.white : Side.black,
+                              role: r,
+                            ),
+                            style: style,
+                            size: 44,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),

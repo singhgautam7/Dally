@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../motion/pressable.dart';
 import '../services/haptics.dart';
 import '../services/sfx.dart';
 import '../theme/dally_tokens.dart';
 import '../theme/motion.dart';
 import '../theme/spacing.dart';
 import '../theme/type_scale.dart';
+import '../util/glyph_cache.dart';
 
 enum DiceStyle { classic, numeral, pixel, tally }
 
@@ -154,20 +156,19 @@ class DiePainter extends CustomPainter {
   }
 
   void _text(String s, Canvas canvas, Size size, Color color, double fontSize, String family) {
-    final tp = TextPainter(
-      text: TextSpan(
-        text: s,
-        style: TextStyle(
-          fontFamily: family,
-          fontSize: fontSize,
-          height: 1,
-          fontWeight: FontWeight.w500,
-          color: color,
-        ),
+    GlyphCache.paint(
+      canvas,
+      Offset(size.width / 2, size.height / 2),
+      s,
+      TextStyle(
+        fontFamily: family,
+        fontSize: fontSize,
+        height: 1,
+        fontWeight: FontWeight.w500,
+        color: color,
       ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    tp.paint(canvas, Offset((size.width - tp.width) / 2, (size.height - tp.height) / 2));
+      centred: true,
+    );
   }
 
   @override
@@ -175,6 +176,8 @@ class DiePainter extends CustomPainter {
       old.value != value ||
       old.style != style ||
       old.accent != accent ||
+      old.onAccent != onAccent ||
+      old.border != border ||
       old.shell != shell;
 }
 
@@ -329,9 +332,24 @@ class _GameDieState extends ConsumerState<GameDie> {
   Timer? _cycle;
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (readReduceMotion(context, ref)) {
+      _cycle?.cancel();
+      _cycle = null;
+    } else {
+      _syncCycle();
+    }
+  }
+
+  @override
   void didUpdateWidget(GameDie old) {
     super.didUpdateWidget(old);
-    if (widget.state == DieSlotState.rolling) {
+    _syncCycle();
+  }
+
+  void _syncCycle() {
+    if (widget.state == DieSlotState.rolling && !readReduceMotion(context, ref)) {
       _cycle ??= Timer.periodic(const Duration(milliseconds: 40), (_) {
         if (mounted) setState(() => _cycling = _cycling % 6 + 1);
       });
@@ -383,16 +401,21 @@ class _GameDieState extends ConsumerState<GameDie> {
         DieSlotState.idle => 'Waiting',
         _ => 'Die showing ${widget.value ?? 1}',
       },
-      child: GestureDetector(
-        onTap: !_tappable
-            ? null
-            : () {
-                Haptics.light(ref);
-                Sounds.play(ref, Sfx.diceRoll);
-                widget.onRoll!();
-              },
-        child: AnimatedOpacity(
-          duration: Motion.fade,
+      child: Pressable(
+        kind: PressKind.card,
+        enabled: _tappable,
+        child: GestureDetector(
+          onTap: !_tappable
+              ? null
+              : () {
+                  Haptics.light(ref);
+                  Sounds.play(ref, Sfx.diceRoll);
+                  widget.onRoll!();
+                },
+          child: AnimatedOpacity(
+          duration: reduceMotionEnabled(context, ref)
+              ? Duration.zero
+              : Motion.fade,
           opacity: dimmed ? 0.45 : 1,
           child: Container(
             width: widget.size,
@@ -407,6 +430,7 @@ class _GameDieState extends ConsumerState<GameDie> {
             child: face,
           ),
         ),
+      ),
       ),
     );
   }

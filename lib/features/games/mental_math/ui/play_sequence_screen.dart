@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -40,6 +42,9 @@ class _PlaySequenceScreenState extends ConsumerState<PlaySequenceScreen>
   bool _negative = false;
   Color? _feedback;
   bool _finished = false;
+  bool _locking = false;
+  int _sessionGen = 0;
+  Timer? _advanceTimer;
 
   MathDifficulty get _difficulty => ref.read(mathDifficultyProvider);
 
@@ -52,11 +57,16 @@ class _PlaySequenceScreenState extends ConsumerState<PlaySequenceScreen>
 
   @override
   void dispose() {
+    _sessionGen++;
+    _advanceTimer?.cancel();
     disposeClock();
     super.dispose();
   }
 
   void _start() {
+    _sessionGen++;
+    _advanceTimer?.cancel();
+    _locking = false;
     _session = MathSession(limit: const QuestionLimit(_questions));
     _startedAt = DateTime.now();
     _finished = false;
@@ -80,7 +90,8 @@ class _PlaySequenceScreenState extends ConsumerState<PlaySequenceScreen>
 
   void _submit() {
     final given = _given;
-    if (given == null || _finished) return;
+    if (given == null || _finished || _locking) return;
+    _locking = true;
     final right = given == _puzzle.next;
     final t = context.tokens;
 
@@ -99,8 +110,11 @@ class _PlaySequenceScreenState extends ConsumerState<PlaySequenceScreen>
     right ? Haptics.light(ref) : Haptics.heavy(ref);
     setState(() => _feedback = right ? t.success : t.danger);
 
-    Future<void>.delayed(const Duration(milliseconds: 200), () {
-      if (!mounted) return;
+    final gen = _sessionGen;
+    _advanceTimer?.cancel();
+    _advanceTimer = Timer(const Duration(milliseconds: 200), () {
+      if (!mounted || _sessionGen != gen) return;
+      _locking = false;
       setState(() => _feedback = null);
       if (_session.isOver) {
         _finish();

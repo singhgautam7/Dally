@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -7,6 +9,7 @@ import '../../../../core/game/session_recorder.dart';
 import '../../../../core/services/haptics.dart';
 import '../../../../core/storage/game_session.dart';
 import '../../../../core/theme/dally_tokens.dart';
+import '../../../../core/motion/pressable.dart';
 import '../../../../core/widgets/game_exit.dart';
 import '../../../../core/theme/spacing.dart';
 import '../../../../core/theme/type_scale.dart';
@@ -38,6 +41,9 @@ class _PlayTrueFalseScreenState extends ConsumerState<PlayTrueFalseScreen>
   final List<bool> _history = [];
   Color? _feedback;
   bool _finished = false;
+  bool _locking = false;
+  int _sessionGen = 0;
+  Timer? _advanceTimer;
 
   MathDifficulty get _difficulty => ref.read(mathDifficultyProvider);
 
@@ -50,11 +56,16 @@ class _PlayTrueFalseScreenState extends ConsumerState<PlayTrueFalseScreen>
 
   @override
   void dispose() {
+    _sessionGen++;
+    _advanceTimer?.cancel();
     disposeClock();
     super.dispose();
   }
 
   void _start() {
+    _sessionGen++;
+    _advanceTimer?.cancel();
+    _locking = false;
     _session = MathSession(limit: const QuestionLimit(_questions));
     _startedAt = DateTime.now();
     _history.clear();
@@ -70,7 +81,8 @@ class _PlayTrueFalseScreenState extends ConsumerState<PlayTrueFalseScreen>
   }
 
   void _answer(bool said) {
-    if (_finished) return;
+    if (_finished || _locking) return;
+    _locking = true;
     final right = said == _statement.isTrue;
     final t = context.tokens;
     _session.answer(
@@ -89,8 +101,11 @@ class _PlayTrueFalseScreenState extends ConsumerState<PlayTrueFalseScreen>
       _history.add(right);
       _feedback = right ? t.success : t.danger;
     });
-    Future<void>.delayed(const Duration(milliseconds: 140), () {
-      if (!mounted) return;
+    final gen = _sessionGen;
+    _advanceTimer?.cancel();
+    _advanceTimer = Timer(const Duration(milliseconds: 140), () {
+      if (!mounted || _sessionGen != gen) return;
+      _locking = false;
       setState(() => _feedback = null);
       if (_session.isOver) {
         _finish();
@@ -204,17 +219,22 @@ class _Choice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return Material(
-      color: t.surfaceAlt,
-      borderRadius: Radii.containerBR,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: SizedBox(
-          height: 118,
-          child: Center(
-            child: Text(label,
-                style: DallyType.title.copyWith(fontSize: 22, color: t.textPrimary)),
+    return Pressable(
+      kind: PressKind.card,
+      restRadius: Radii.container,
+      pressedRadius: 10,
+      builder: (context, radius, _) => Material(
+        color: t.surfaceAlt,
+        borderRadius: BorderRadius.circular(radius),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            height: 118,
+            child: Center(
+              child: Text(label,
+                  style: DallyType.title.copyWith(fontSize: 22, color: t.textPrimary)),
+            ),
           ),
         ),
       ),

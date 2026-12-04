@@ -4,10 +4,9 @@ import 'package:go_router/go_router.dart';
 import '../theme/dally_tokens.dart';
 import '../theme/spacing.dart';
 import '../theme/type_scale.dart';
-import 'dally_tooltip.dart';
+import 'app_icon_button.dart';
 
-/// The back-chevron + title row shared by every pushed shell screen (Themes,
-/// Settings, About, Stats). No app bar; matches the mockups' flat header.
+/// Standard shell screen header: simple plain back button + page title.
 class ShellHeader extends StatelessWidget {
   const ShellHeader({super.key, required this.title, this.onBack});
 
@@ -17,37 +16,29 @@ class ShellHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return Row(
-      children: [
-        Semantics(
-          button: true,
-          label: 'Back',
-          child: DallyTooltip(
-            message: 'Back',
-            child: InkResponse(
-              onTap: onBack ?? () => context.pop(),
-              radius: 24,
-              child: SizedBox(
-                width: 44,
-                height: 44,
-                child: Icon(Icons.chevron_left_rounded, color: t.textMuted, size: 26),
-              ),
+    final pop = onBack ?? () => context.pop();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Insets.s2, Insets.s2, Insets.s4, Insets.s2),
+      child: Row(
+        children: [
+          AppIconButton(
+            icon: Icons.chevron_left_rounded,
+            semanticLabel: 'Back',
+            kind: AppIconButtonKind.plain,
+            glyphSize: 26,
+            onPressed: pop,
+          ),
+          const Gap.h(Insets.s1),
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: DallyType.title.copyWith(color: t.textPrimary),
             ),
           ),
-        ),
-        const Gap.h(Insets.s2),
-        // Flexible, not fixed: a long screen title — a game's own name on its
-        // stats page — must not push itself off a narrow phone or overflow at
-        // a large text scale.
-        Expanded(
-          child: Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: DallyType.title.copyWith(fontSize: 21, color: t.textPrimary),
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

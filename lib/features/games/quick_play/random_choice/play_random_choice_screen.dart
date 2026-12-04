@@ -4,11 +4,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/app_providers.dart';
 import '../../../../core/game/game_module.dart';
 import '../../../../core/game/session_recorder.dart';
+import '../../../../core/motion/motion_level.dart';
 import '../../../../core/services/haptics.dart';
 import '../../../../core/storage/game_session.dart';
 import '../../../../core/theme/dally_tokens.dart';
 import '../../../../core/theme/spacing.dart';
 import '../../../../core/theme/type_scale.dart';
+import '../../../../core/widgets/app_button.dart';
+import '../../../../core/widgets/app_icon_button.dart';
+import '../../../../core/widgets/fields.dart';
 import '../../../../core/widgets/dally_empty_state.dart';
 import '../../../../core/widgets/primary_pill.dart';
 import '../ui/quick_play_scaffold.dart';
@@ -157,7 +161,9 @@ class _PlayRandomChoiceScreenState extends ConsumerState<PlayRandomChoiceScreen>
                     physics: const BouncingScrollPhysics(),
                     itemCount: _options.length,
                     itemBuilder: (context, i) => AnimatedOpacity(
-                      duration: const Duration(milliseconds: 200),
+                      duration: MotionTokens.levelOf(context) == MotionLevel.off
+                          ? Duration.zero
+                          : const Duration(milliseconds: 200),
                       opacity: _winner == null || _winner == i ? 1 : 0.3,
                       child: _OptionRow(
                         label: _options[i],
@@ -176,24 +182,12 @@ class _PlayRandomChoiceScreenState extends ConsumerState<PlayRandomChoiceScreen>
           Row(
             children: [
               Expanded(
-                child: TextField(
+                child: LabelledField(
                   controller: _input,
                   textInputAction: TextInputAction.done,
                   onSubmitted: (_) => _add(),
+                  hintText: 'Add an option',
                   style: DallyType.body.copyWith(fontSize: 15, color: t.textPrimary),
-                  decoration: InputDecoration(
-                    isDense: true,
-                    hintText: 'Add an option',
-                    hintStyle: DallyType.body.copyWith(fontSize: 15, color: t.textFaint),
-                    filled: true,
-                    fillColor: t.surfaceAlt,
-                    contentPadding:
-                        const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-                    border: OutlineInputBorder(
-                      borderRadius: Radii.containerBR,
-                      borderSide: BorderSide.none,
-                    ),
-                  ),
                 ),
               ),
               const Gap.h(Insets.s2),
@@ -211,16 +205,19 @@ class _PlayRandomChoiceScreenState extends ConsumerState<PlayRandomChoiceScreen>
               ),
               const Spacer(),
               if (_winner != null)
-                GestureDetector(
-                  onTap: _removeAndPick,
-                  child: Text('Remove and pick from the rest',
-                      style: DallyType.body.copyWith(fontSize: 12, color: t.accent)),
+                AppButton(
+                  label: 'Remove and pick from the rest',
+                  kind: AppButtonKind.text,
+                  fullWidth: false,
+                  compact: true,
+                  onPressed: _removeAndPick,
                 ),
             ],
           ),
           const Gap(Insets.s3),
           PrimaryPill(
             label: _winner == null ? 'Pick one' : 'Pick again',
+            enabled: canPick,
             onPressed: canPick ? _pick : null,
           ),
         ],
@@ -240,7 +237,7 @@ class _OptionRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
+      padding: const EdgeInsets.symmetric(vertical: 2),
       child: Row(
         children: [
           Expanded(
@@ -253,12 +250,14 @@ class _OptionRow extends StatelessWidget {
                   color: won ? t.accent : t.textMuted,
                 )),
           ),
-          GestureDetector(
-            onTap: onRemove,
-            child: Padding(
-              padding: const EdgeInsets.all(Insets.s1),
-              child: Icon(Icons.close_rounded, size: 16, color: t.textFaint),
-            ),
+          AppIconButton(
+            icon: Icons.close_rounded,
+            semanticLabel: 'Remove $label',
+            kind: AppIconButtonKind.plain,
+            glyphSize: 18,
+            visualSize: 40,
+            color: t.textFaint,
+            onPressed: onRemove,
           ),
         ],
       ),

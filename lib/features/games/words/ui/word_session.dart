@@ -153,15 +153,23 @@ class WordListGate extends ConsumerWidget {
     final list = ref.watch(wordListProvider);
     return list.when(
       data: (data) => builder(context, data),
-      loading: () => const LoadingPanel(label: 'Opening the word list'),
-      error: (error, _) => DallyEmptyState(
-        icon: Icons.menu_book_outlined,
-        title: 'The word list did not open',
-        message: 'It ships with the app, so this should not happen. Reopening '
-            'the game usually clears it.',
-        isError: true,
-        actionLabel: 'Try again',
-        onAction: () => ref.invalidate(wordListProvider),
+      loading: () => Scaffold(
+        backgroundColor: context.tokens.bg,
+        body: const SafeArea(child: LoadingPanel(label: 'Opening the word list')),
+      ),
+      error: (error, _) => Scaffold(
+        backgroundColor: context.tokens.bg,
+        body: SafeArea(
+          child: DallyEmptyState(
+            icon: Icons.menu_book_outlined,
+            title: 'The word list did not open',
+            message: 'It ships with the app, so this should not happen. Reopening '
+                'the game usually clears it.',
+            isError: true,
+            actionLabel: 'Try again',
+            onAction: () => ref.invalidate(wordListProvider),
+          ),
+        ),
       ),
     );
   }

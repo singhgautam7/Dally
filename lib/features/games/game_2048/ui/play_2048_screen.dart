@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import '../../../../core/game/session_recorder.dart';
 import '../../../../core/game/undo.dart';
 import '../../../../core/game/how_to_launcher.dart';
 import '../../../../core/app_providers.dart';
+import '../../../../core/widgets/app_icon_button.dart';
 import '../../../../core/services/haptics.dart';
 import '../../../../core/theme/dally_tokens.dart';
 import '../../../../core/theme/motion.dart';
@@ -38,12 +40,19 @@ class _Play2048ScreenState extends ConsumerState<Play2048Screen> {
   bool _wonDismissed = false;
   DateTime _startedAt = DateTime.now();
   bool _sessionRecorded = false;
+  Timer? _ghostTimer;
 
   /// The shared bounded stack (five steps, one behaviour everywhere). One
   /// swipe is one snapshot: tiles and score restored together.
   final _undo = UndoStack<({List<int> values, int score})>();
 
   int get _size => widget.config.size;
+
+  @override
+  void dispose() {
+    _ghostTimer?.cancel();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -78,12 +87,18 @@ class _Play2048ScreenState extends ConsumerState<Play2048Screen> {
     _undo.push((values: prevValues, score: prevScore));
 
     Haptics.light(ref);
-    setState(() => _ghosts = res.mergedAway);
-    // Drop the merged-away ghosts once they've slid into place — the same beat
-    // the slide itself runs on, so the ghost never outlives its own animation.
-    Future.delayed(MotionPreset.move.duration, () {
-      if (mounted) setState(() => _ghosts = const []);
-    });
+    final reduced = readReduceMotion(context, ref);
+    _ghostTimer?.cancel();
+    if (reduced || res.mergedAway.isEmpty) {
+      setState(() => _ghosts = const []);
+    } else {
+      setState(() => _ghosts = res.mergedAway);
+      // Drop the merged-away ghosts once they've slid into place — the same beat
+      // the slide itself runs on, so the ghost never outlives its own animation.
+      _ghostTimer = Timer(MotionPreset.move.duration, () {
+        if (mounted) setState(() => _ghosts = const []);
+      });
+    }
 
     if (_board.score > _best) {
       _best = _board.score.toDouble();
@@ -106,6 +121,7 @@ class _Play2048ScreenState extends ConsumerState<Play2048Screen> {
   void _undoMove() {
     final snapshot = _undo.pop();
     if (snapshot == null) return;
+    _ghostTimer?.cancel();
     Haptics.light(ref);
     setState(() {
       _board.loadValues(snapshot.values, snapshot.score);
@@ -115,6 +131,7 @@ class _Play2048ScreenState extends ConsumerState<Play2048Screen> {
   }
 
   void _restart() {
+    _ghostTimer?.cancel();
     setState(() {
       _board = Board2048(size: _size, rng: ref.read(randomProvider).asRandom)..start();
       _ghosts = const [];
@@ -499,23 +516,13 @@ class _Controls extends StatelessWidget {
   }
 
   Widget _circleBtn(DallyTokens t, IconData icon, String label, VoidCallback? onTap) {
-    return Semantics(
-      button: true,
-      label: label,
-      child: Material(
-        color: Colors.transparent,
-        shape: CircleBorder(side: BorderSide(color: t.border)),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          customBorder: const CircleBorder(),
-          child: SizedBox(
-            width: 46,
-            height: 46,
-            child: Icon(icon, size: 18, color: onTap == null ? t.textFaint : t.textMuted),
-          ),
-        ),
-      ),
+    return AppIconButton(
+      icon: icon,
+      semanticLabel: label,
+      kind: AppIconButtonKind.surface,
+      visualSize: 46,
+      glyphSize: 18,
+      onPressed: onTap,
     );
   }
 }

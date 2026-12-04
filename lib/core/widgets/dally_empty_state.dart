@@ -3,8 +3,9 @@ import 'package:flutter/material.dart';
 import '../theme/dally_tokens.dart';
 import '../theme/spacing.dart';
 import '../theme/type_scale.dart';
-import 'primary_pill.dart';
+import 'app_button.dart';
 import 'dally_sheet.dart';
+import 'primary_pill.dart';
 
 /// The one empty/error shape: a 44px hairline glyph, a title, one line, and at
 /// most one action.
@@ -128,15 +129,17 @@ Future<void> showRecoverableError(
                   },
                 ),
               if (destructiveLabel != null && onDestructive != null) ...[
-                const Gap(Insets.s4),
+                const Gap(Insets.s3),
                 Center(
-                  child: GestureDetector(
-                    onTap: () {
+                  child: AppButton(
+                    label: destructiveLabel,
+                    kind: AppButtonKind.text,
+                    fullWidth: false,
+                    compact: true,
+                    onPressed: () {
                       Navigator.of(sheetContext).pop();
                       onDestructive();
                     },
-                    child: Text(destructiveLabel,
-                        style: DallyType.body.copyWith(fontSize: 13, color: t.danger)),
                   ),
                 ),
               ],

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/app_providers.dart';
 import '../../../../core/game/how_to_launcher.dart';
+import '../../../../core/motion/pressable.dart';
 import '../../../../core/services/haptics.dart';
 import '../../../../core/theme/dally_tokens.dart';
 import '../../../../core/theme/motion.dart';
@@ -281,26 +282,32 @@ class _Tile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return SizedBox(
-      width: 42,
-      height: 48,
-      child: Material(
-        color: used ? t.surfaceAlt.withValues(alpha: 0.4) : (filled ? t.accent : t.surface),
-        borderRadius: Radii.cellBR,
-        child: InkWell(
-          borderRadius: Radii.cellBR,
-          onTap: onTap,
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: Radii.cellBR,
-              border: Border.all(color: filled ? t.accent : t.border),
-            ),
-            child: Center(
-              child: Text(
-                used ? '' : letter.toUpperCase(),
-                style: DallyType.bodyStrong.copyWith(
-                  fontSize: 18,
-                  color: filled ? t.onAccent : t.textPrimary,
+    return Pressable(
+      kind: PressKind.button,
+      enabled: onTap != null,
+      restRadius: Radii.cell,
+      pressedRadius: 6,
+      builder: (context, radius, _) => SizedBox(
+        width: 42,
+        height: 48,
+        child: Material(
+          color: used ? t.surfaceAlt.withValues(alpha: 0.4) : (filled ? t.accent : t.surface),
+          borderRadius: BorderRadius.circular(radius),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(radius),
+            onTap: onTap,
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(radius),
+                border: Border.all(color: filled ? t.accent : t.border),
+              ),
+              child: Center(
+                child: Text(
+                  used ? '' : letter.toUpperCase(),
+                  style: DallyType.bodyStrong.copyWith(
+                    fontSize: 18,
+                    color: filled ? t.onAccent : t.textPrimary,
+                  ),
                 ),
               ),
             ),

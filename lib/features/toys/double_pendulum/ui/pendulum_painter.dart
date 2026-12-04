@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../logic/pendulum.dart';
@@ -22,12 +24,18 @@ class PendulumPainter extends CustomPainter {
 
   final int revision;
 
+  /// Shared canvas geometry so drawing and hit-testing keep exact parity in
+  /// both portrait and wide landscape viewports without top clipping.
+  static ({Offset pivot, double unit}) geometry(Size size) {
+    final armReach = math.min(size.height * 0.40, size.width * 0.42);
+    final pivotY = math.max(size.height * 0.46, armReach + 14);
+    final unit = armReach / (DoublePendulum.length1 + DoublePendulum.length2);
+    return (pivot: Offset(size.width / 2, pivotY), unit: unit);
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
-    final pivot = Offset(size.width / 2, size.height * 0.36);
-    // Scale so both arms fully extended still fit the shorter axis.
-    final unit = (size.shortestSide * 0.42) /
-        (DoublePendulum.length1 + DoublePendulum.length2);
+    final (:pivot, :unit) = geometry(size);
     Offset place((double, double) p) => pivot + Offset(p.$1 * unit, p.$2 * unit);
 
     if (showTrail && sim.trail.length > 1) {

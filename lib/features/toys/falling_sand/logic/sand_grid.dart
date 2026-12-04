@@ -92,6 +92,25 @@ class SandGrid {
     return filled / cells.length;
   }
 
+  /// Copies overlapping cells from [other] after a viewport or grain resize
+  /// so active particle creations are preserved across orientation changes.
+  void copyFrom(SandGrid other) {
+    final copyCols = cols < other.cols ? cols : other.cols;
+    final copyRows = rows < other.rows ? rows : other.rows;
+    final srcRowOffset = other.rows - copyRows;
+    final dstRowOffset = rows - copyRows;
+    for (var r = 0; r < copyRows; r++) {
+      final sr = srcRowOffset + r;
+      final dr = dstRowOffset + r;
+      for (var c = 0; c < copyCols; c++) {
+        final si = sr * other.cols + c;
+        final di = dr * cols + c;
+        cells[di] = other.cells[si];
+        age[di] = other.age[si];
+      }
+    }
+  }
+
   void clear() {
     cells.fillRange(0, cells.length, 0);
     age.fillRange(0, age.length, 0);
@@ -205,8 +224,8 @@ class SandGrid {
   void _stepSand(int c, int r, int i) {
     if (_sink(c, r, i, Substance.sand)) return;
     final first = rng.nextBool() ? -1 : 1;
-    for (final dx in [first, -first]) {
-      if (_sink(c + dx, r, i, Substance.sand)) return;
+    if (!_sink(c + first, r, i, Substance.sand)) {
+      _sink(c - first, r, i, Substance.sand);
     }
   }
 
@@ -226,27 +245,33 @@ class SandGrid {
     final self = Substance.values[cells[i]];
     if (_sink(c, r, i, self)) return;
     final first = rng.nextBool() ? -1 : 1;
-    for (final dx in [first, -first]) {
-      if (_sink(c + dx, r, i, self)) return;
-    }
+    if (_sink(c + first, r, i, self)) return;
+    if (_sink(c - first, r, i, self)) return;
     // Level-finding: one step sideways into anything lighter.
-    for (final dx in [first, -first]) {
-      final x = c + dx;
-      if (!inside(x, r)) continue;
-      final target = index(x, r);
-      if (_moved[target] == 1) continue;
-      final there = Substance.values[cells[target]];
-      if (there.isStatic || there.density >= self.density) continue;
-      _swap(i, target);
-      return;
+    if (!_slideSideways(c, r, i, first, self)) {
+      _slideSideways(c, r, i, -first, self);
     }
   }
+
+  bool _slideSideways(int c, int r, int i, int dx, Substance self) {
+    final x = c + dx;
+    if (!inside(x, r)) return false;
+    final target = index(x, r);
+    if (_moved[target] == 1) return false;
+    final there = Substance.values[cells[target]];
+    if (there.isStatic || there.density >= self.density) return false;
+    _swap(i, target);
+    return true;
+  }
+
+  static const List<int> _orthDx = [0, 0, -1, 1];
+  static const List<int> _orthDy = [-1, 1, 0, 0];
 
   /// Fire consumes what burns, is put out by water, and leaves smoke behind.
   void _stepFire(int c, int r, int i) {
     var doused = false;
-    for (final (dx, dy) in const [(0, -1), (0, 1), (-1, 0), (1, 0)]) {
-      final x = c + dx, y = r + dy;
+    for (var k = 0; k < 4; k++) {
+      final x = c + _orthDx[k], y = r + _orthDy[k];
       if (!inside(x, y)) continue;
       final n = index(x, y);
       final there = Substance.values[cells[n]];
@@ -277,24 +302,28 @@ class SandGrid {
     }
     age[i] = years;
     final dx = rng.nextDouble() < smokeDriftChance ? (rng.nextBool() ? -1 : 1) : 0;
-    for (final (x, y) in [(c + dx, r - 1), (c, r - 1)]) {
-      if (!inside(x, y)) continue;
-      final target = index(x, y);
-      if (_moved[target] == 1) continue;
-      final there = Substance.values[cells[target]];
-      if (there == Substance.empty) {
-        _swap(i, target);
-        return;
-      }
+    if (_riseSmoke(c + dx, r - 1, i) || (dx != 0 && _riseSmoke(c, r - 1, i))) {
+      return;
     }
     _moved[i] = 1;
+  }
+
+  bool _riseSmoke(int x, int y, int i) {
+    if (!inside(x, y)) return false;
+    final target = index(x, y);
+    if (_moved[target] == 1) return false;
+    if (Substance.values[cells[target]] == Substance.empty) {
+      _swap(i, target);
+      return true;
+    }
+    return false;
   }
 
   /// Plant creeps along damp cells: it grows into water it is touching.
   void _stepPlant(int c, int r, int i) {
     _moved[i] = 1;
-    for (final (dx, dy) in const [(0, -1), (0, 1), (-1, 0), (1, 0)]) {
-      final x = c + dx, y = r + dy;
+    for (var k = 0; k < 4; k++) {
+      final x = c + _orthDx[k], y = r + _orthDy[k];
       if (!inside(x, y)) continue;
       final n = index(x, y);
       if (_moved[n] == 1) continue;

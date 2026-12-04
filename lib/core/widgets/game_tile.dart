@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../game/game_category.dart';
+import '../motion/pressable.dart';
 import '../theme/dally_tokens.dart';
 import '../theme/spacing.dart';
 import '../theme/type_scale.dart';
@@ -41,16 +42,18 @@ class GameTile extends StatelessWidget {
       button: true,
       label: '$title. $vibe.'
           '${best == null ? '' : (bestIsRecord ? ' Best $best.' : ' $best.')}',
-      child: Material(
-        color: t.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: Radii.containerBR,
-          side: BorderSide(color: t.border),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
+      child: Pressable(
+        kind: PressKind.card,
+        child: Material(
+          color: t.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: Radii.containerBR,
+            side: BorderSide(color: t.border),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
             padding: const EdgeInsets.all(Insets.s3 + 2),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -95,6 +98,7 @@ class GameTile extends StatelessWidget {
             ),
           ),
         ),
+      ),
       ),
     );
   }

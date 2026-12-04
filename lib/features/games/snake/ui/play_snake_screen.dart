@@ -1,5 +1,7 @@
-import 'package:flutter/foundation.dart' show ValueListenable;
+import 'dart:async';
 import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart' show ValueListenable;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -78,6 +80,7 @@ class _PlaySnakeScreenState extends ConsumerState<PlaySnakeScreen>
   DateTime _startedAt = DateTime.now();
   Offset? _panStart;
   Dir? _pressed;
+  Timer? _pressTimer;
 
   @override
   void initState() {
@@ -102,6 +105,7 @@ class _PlaySnakeScreenState extends ConsumerState<PlaySnakeScreen>
 
   @override
   void dispose() {
+    _pressTimer?.cancel();
     _alpha.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -159,12 +163,14 @@ class _PlaySnakeScreenState extends ConsumerState<PlaySnakeScreen>
   }
 
   void _restart() {
+    _pressTimer?.cancel();
     resetLoop();
     _alpha.value = 1;
     setState(() {
       _game.reset();
       _started = false;
       _dead = false;
+      _pressed = null;
     });
     _startedAt = DateTime.now();
     ref.read(statsRepositoryProvider).increment('${widget.moduleId}.played');
@@ -216,7 +222,9 @@ class _PlaySnakeScreenState extends ConsumerState<PlaySnakeScreen>
     final controls = ref.watch(settingsControllerProvider.select((s) => s.onScreenControls));
     final dpadPosition = ref.watch(settingsControllerProvider.select((s) => s.dpadPosition));
     final showDpad = !_dead && controls == OnScreenControls.dpad;
-    final fillsArea = showDpad && dpadPosition == DpadPosition.centre;
+    final view = MediaQuery.sizeOf(context);
+    final landscape = view.width > view.height * 1.15;
+    final fillsArea = showDpad && (dpadPosition == DpadPosition.centre || landscape);
 
     return GameScaffold(
       onOverflow: _openPause,
@@ -259,7 +267,8 @@ class _PlaySnakeScreenState extends ConsumerState<PlaySnakeScreen>
               onSteer: (d) {
                 setState(() => _pressed = d);
                 _steer(d);
-                Future.delayed(const Duration(milliseconds: 120), () {
+                _pressTimer?.cancel();
+                _pressTimer = Timer(const Duration(milliseconds: 120), () {
                   if (mounted) setState(() => _pressed = null);
                 });
               },
@@ -429,8 +438,9 @@ class _Controls extends StatelessWidget {
               builder: (context, c) {
                 // The pad takes the smaller of the two axes, never smaller than
                 // the corner pad — and scales down rather than overflowing when
-                // the area under the board is genuinely short.
-                final key = math.max(38.0, math.min(c.maxWidth, c.maxHeight) / 3.4);
+                // the area under the board is genuinely short, capped for tablets.
+                final key =
+                    (math.min(c.maxWidth, c.maxHeight) / 3.4).clamp(38.0, 74.0);
                 return Center(
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
@@ -445,20 +455,39 @@ class _Controls extends StatelessWidget {
       );
     }
 
+    if (!showDpad) {
+      return SizedBox(
+        height: 150,
+        child: hint != null
+            ? Align(alignment: Alignment.topCenter, child: hint)
+            : null,
+      );
+    }
+
+    final pad = _DPad(pressed: pressed, onSteer: onSteer, tokens: t);
     return SizedBox(
       height: 150,
-      child: Stack(
-        children: [
-          if (hint != null) Align(alignment: Alignment.topCenter, child: hint),
-          if (showDpad)
-            Align(
+      child: hint == null
+          ? Align(
               alignment: position == DpadPosition.right
                   ? Alignment.bottomRight
                   : Alignment.bottomLeft,
-              child: _DPad(pressed: pressed, onSteer: onSteer, tokens: t),
+              child: pad,
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: position == DpadPosition.right
+                  ? [
+                      Expanded(child: Center(child: hint)),
+                      const Gap.h(Insets.s2),
+                      pad,
+                    ]
+                  : [
+                      pad,
+                      const Gap.h(Insets.s2),
+                      Expanded(child: Center(child: hint)),
+                    ],
             ),
-        ],
-      ),
     );
   }
 }

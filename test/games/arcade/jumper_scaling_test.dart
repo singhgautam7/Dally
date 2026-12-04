@@ -1,8 +1,14 @@
 import 'dart:math' as math;
 
 import 'package:dally/core/util/dally_random.dart';
+import 'package:dally/features/games/arcade/jumper_module.dart';
 import 'package:dally/features/games/arcade/logic/jumper_core.dart';
+import 'package:dally/features/games/arcade/ui/arcade_painters.dart';
+import 'package:dally/features/games/arcade/ui/play_jumper_screen.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/game_harness.dart';
 
 /// The bug this file exists for: the jump impulse and the camera were pixel
 /// constants while the arena came from the screen, and the next platform's x was
@@ -126,6 +132,55 @@ void main() {
 
       expect(run(), run());
     });
+
+    test('start platform sits under feet and Band 1 is reachable on bounce 1 at 800x1280 & 1280x800', () {
+      for (final (w, h) in [(800.0, 1280.0), (1280.0, 800.0)]) {
+        final core = JumperCore(rng: DallyRandom.seeded(5), arenaWidth: w, arenaHeight: h);
+        final startFeet = core.playerY + core.playerSize;
+        final p0 = core.platforms.first;
+        final band1 = core.platforms[1];
+        expect(p0.y, closeTo(startFeet, 1e-6));
+        expect(startFeet - band1.y, closeTo(core.bandGap, 1e-6));
+        expect(core.jumpApex, greaterThan(startFeet - band1.y),
+            reason: '$w x $h: bounce 1 apex must clear Band 1');
+      }
+    });
+  });
+
+  group('tablet steer surface', () {
+    for (final size in [const Size(800, 1280), const Size(1280, 800)]) {
+      testWidgets('holding and sliding left/right keeps climbing at $size', (tester) async {
+        await pumpGameScreen(
+          tester,
+          PlayJumperScreen(module: JumperModule()),
+          size: size,
+        );
+
+        // Hold & drag slowly across the left half for 700ms (past tap slop and
+        // long-press timeout) so any GestureDetector cancellation bug would stall.
+        final gesture = await tester.startGesture(Offset(size.width * 0.25, size.height * 0.6));
+        for (var i = 0; i < 45; i++) {
+          await gesture.moveBy(const Offset(-1.5, 0));
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        final leftPainter = tester
+            .widgetList<CustomPaint>(find.byType(CustomPaint))
+            .map((w) => w.painter)
+            .whereType<JumperPainter>()
+            .single;
+        expect(leftPainter.core.steer, -1);
+
+        await gesture.moveTo(Offset(size.width * 0.75, size.height * 0.6));
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(leftPainter.core.steer, 1);
+
+        await gesture.up();
+        await tester.pump();
+        expect(leftPainter.core.steer, 0);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      });
+    }
   });
 }
 

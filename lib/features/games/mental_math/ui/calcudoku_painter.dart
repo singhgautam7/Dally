@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/type_scale.dart';
+import '../../../../core/util/glyph_cache.dart';
 import '../logic/calcudoku.dart';
 
 /// The Calcudoku board in one painter.
@@ -119,20 +120,22 @@ class CalcudokuPainter extends CustomPainter {
   }
 
   void _text(Canvas canvas, String s, Offset at, Color color, double fontSize) {
-    final tp = TextPainter(
-      text: TextSpan(text: s, style: DallyType.monoSm.copyWith(fontSize: fontSize, color: color)),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    tp.paint(canvas, at);
+    GlyphCache.paint(
+      canvas,
+      at,
+      s,
+      DallyType.monoSm.copyWith(fontSize: fontSize, color: color),
+    );
   }
 
   void _centred(Canvas canvas, String s, Offset centre, Color color, double fontSize) {
-    final tp = TextPainter(
-      text: TextSpan(
-          text: s, style: DallyType.monoChip.copyWith(fontSize: fontSize, color: color)),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    tp.paint(canvas, centre - Offset(tp.width / 2, tp.height / 2));
+    GlyphCache.paint(
+      canvas,
+      centre,
+      s,
+      DallyType.monoChip.copyWith(fontSize: fontSize, color: color),
+      centred: true,
+    );
   }
 
   @override

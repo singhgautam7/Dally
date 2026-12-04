@@ -29,6 +29,8 @@ class _PlayRacerScreenState extends ConsumerState<PlayRacerScreen>
   ArcadeRunState _state = ArcadeRunState.ready;
   DateTime _startedAt = DateTime.now();
   double _best = 0;
+  final ValueNotifier<int> _repaint = ValueNotifier<int>(0);
+  String _lastScoreLabel = '0.00 km';
 
   @override
   void initState() {
@@ -45,6 +47,7 @@ class _PlayRacerScreenState extends ConsumerState<PlayRacerScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _repaint.dispose();
     super.dispose();
   }
 
@@ -57,7 +60,12 @@ class _PlayRacerScreenState extends ConsumerState<PlayRacerScreen>
   void _ensureCore(Size size) {
     if (_core != null && _arena == size) return;
     _arena = size;
+    if (_core != null && _state == ArcadeRunState.running) {
+      _core!.resize(size.height);
+      return;
+    }
     _core = RacerCore(rng: ref.read(randomProvider), arenaHeight: size.height)..reset();
+    _lastScoreLabel = _core!.scoreLabel;
   }
 
   @override
@@ -70,11 +78,18 @@ class _PlayRacerScreenState extends ConsumerState<PlayRacerScreen>
 
   @override
   void onLoopFrame() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    _repaint.value++;
+    final label = _core?.scoreLabel ?? '0.00 km';
+    if (label != _lastScoreLabel) {
+      _lastScoreLabel = label;
+      setState(() {});
+    }
   }
 
   void _startRun() {
     _core!.reset();
+    _lastScoreLabel = _core!.scoreLabel;
     resetLoop();
     _startedAt = DateTime.now();
     setState(() => _state = ArcadeRunState.running);
@@ -132,12 +147,15 @@ class _PlayRacerScreenState extends ConsumerState<PlayRacerScreen>
         return Stack(
           children: [
             Positioned.fill(
-              child: CustomPaint(
-                painter: RacerPainter(
-                  core: _core!,
-                  accent: t.accent,
-                  ink: t.textPrimary,
-                  border: t.border,
+              child: ValueListenableBuilder<int>(
+                valueListenable: _repaint,
+                builder: (_, _, _) => CustomPaint(
+                  painter: RacerPainter(
+                    core: _core!,
+                    accent: t.accent,
+                    ink: t.textPrimary,
+                    border: t.border,
+                  ),
                 ),
               ),
             ),

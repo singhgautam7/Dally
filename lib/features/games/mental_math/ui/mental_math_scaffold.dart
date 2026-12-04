@@ -9,6 +9,7 @@ import '../../../../core/theme/type_scale.dart';
 import '../../../../core/widgets/how_to_play.dart';
 import '../../../../core/widgets/game_exit.dart';
 import '../../../../core/widgets/pause_sheet.dart';
+import '../../../../core/widgets/style_picker_sheet.dart';
 import '../math_difficulty.dart';
 import '../../../../core/widgets/primary_pill.dart';
 
@@ -38,6 +39,7 @@ class MentalMathScaffold extends ConsumerStatefulWidget {
     required this.onRestart,
     this.feedback,
     this.ended = false,
+    this.stylePreviewBuilder,
   });
 
   final GameModule module;
@@ -57,6 +59,8 @@ class MentalMathScaffold extends ConsumerStatefulWidget {
 
   /// True once the drill has finished — back then goes straight home.
   final bool ended;
+
+  final StylePreviewBuilder? stylePreviewBuilder;
 
   @override
   ConsumerState<MentalMathScaffold> createState() => _MentalMathScaffoldState();
@@ -140,6 +144,14 @@ class _MentalMathScaffoldState extends ConsumerState<MentalMathScaffold> {
   Future<void> _openSheet(BuildContext context, WidgetRef ref) async {
     _back.currentState?.notePauseSeen();
     final howTo = widget.module.buildHowToPlay(context);
+    final styleRow = widget.stylePreviewBuilder == null
+        ? null
+        : stylePickerRow(
+            context,
+            ref,
+            module: widget.module,
+            previewBuilder: widget.stylePreviewBuilder!,
+          );
     final result = await showPauseSheet(
       context,
       ref,
@@ -149,6 +161,7 @@ class _MentalMathScaffoldState extends ConsumerState<MentalMathScaffold> {
       onHowToPlay: howTo == null
           ? null
           : () => showHowTo(context, howTo, subtitle: widget.difficulty.label),
+      extraRows: [?styleRow],
     );
     if (!context.mounted) return;
     if (result == PauseResult.restart) widget.onRestart();

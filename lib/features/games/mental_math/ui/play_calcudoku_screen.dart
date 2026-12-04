@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/app_providers.dart';
 import '../../../../core/game/game_module.dart';
 import '../../../../core/game/session_recorder.dart';
+import '../../../../core/motion/pressable.dart';
 import '../../../../core/services/haptics.dart';
 import '../../../../core/storage/game_session.dart';
 import '../../../../core/theme/dally_tokens.dart';
@@ -45,6 +46,7 @@ class _PlayCalcudokuScreenState extends ConsumerState<PlayCalcudokuScreen>
   bool _notesMode = false;
   bool _solved = false;
   bool _generating = true;
+  int _gen = 0;
 
   MathDifficulty get _difficulty => ref.read(mathDifficultyProvider);
 
@@ -59,11 +61,14 @@ class _PlayCalcudokuScreenState extends ConsumerState<PlayCalcudokuScreen>
   void initState() {
     super.initState();
     initClock();
-    _generate();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _generate();
+    });
   }
 
   @override
   void dispose() {
+    _gen++;
     disposeClock();
     super.dispose();
   }
@@ -72,11 +77,14 @@ class _PlayCalcudokuScreenState extends ConsumerState<PlayCalcudokuScreen>
   /// real work — it is yielded off the current frame so the arriving screen
   /// paints its skeleton first and the UI never stalls.
   Future<void> _generate() async {
-    setState(() {
-      _generating = true;
-      _solved = false;
-      _puzzle = null;
-    });
+    final gen = ++_gen;
+    if (_generating == false || _puzzle != null || _solved) {
+      setState(() {
+        _generating = true;
+        _solved = false;
+        _puzzle = null;
+      });
+    }
     final size = _size;
     final difficulty = _difficulty;
     final seed = ref.read(randomProvider).nextInt(1 << 31);
@@ -86,7 +94,7 @@ class _PlayCalcudokuScreenState extends ConsumerState<PlayCalcudokuScreen>
           size: size,
           difficulty: difficulty,
         ));
-    if (!mounted) return;
+    if (!mounted || _gen != gen) return;
 
     setState(() {
       _puzzle = puzzle;
@@ -169,7 +177,7 @@ class _PlayCalcudokuScreenState extends ConsumerState<PlayCalcudokuScreen>
       ],
       prompt: LayoutBuilder(
         builder: (context, constraints) {
-          final side = math.min(math.min(constraints.maxWidth, 340.0), constraints.maxHeight);
+          final side = math.min(math.min(constraints.maxWidth, 560.0), constraints.maxHeight);
           final cell = side / puzzle.size;
           return GestureDetector(
             onTapUp: (d) {
@@ -263,17 +271,22 @@ class _NumberKey extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return Material(
-      color: t.surfaceAlt,
-      borderRadius: Radii.cellBR,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: SizedBox(
-          height: 52,
-          child: Center(
-            child: Text(label,
-                style: DallyType.monoChip.copyWith(fontSize: 19, color: t.textPrimary)),
+    return Pressable(
+      kind: PressKind.button,
+      restRadius: Radii.cell,
+      pressedRadius: 6,
+      builder: (context, radius, _) => Material(
+        color: t.surfaceAlt,
+        borderRadius: BorderRadius.circular(radius),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            height: 52,
+            child: Center(
+              child: Text(label,
+                  style: DallyType.monoChip.copyWith(fontSize: 19, color: t.textPrimary)),
+            ),
           ),
         ),
       ),

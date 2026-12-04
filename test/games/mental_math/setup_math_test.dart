@@ -20,8 +20,8 @@ void main() {
       if (m.category == GameCategory.mentalMath) m
   ];
 
-  test('there are six of them, and they are all Mental Math', () {
-    expect(drills, hasLength(6));
+  test('there are seven of them, and they are all Mental Math', () {
+    expect(drills, hasLength(7));
   });
 
   for (final module in drills) {

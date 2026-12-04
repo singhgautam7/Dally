@@ -7,13 +7,11 @@ import '../../../core/storage/game_session.dart';
 import '../../../core/theme/dally_tokens.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/type_scale.dart';
-import '../../../core/util/format.dart';
 import '../../../core/widgets/dally_empty_state.dart';
-import '../../../core/widgets/shell_header.dart';
+import '../../../core/widgets/floating_header.dart';
+import 'activity_screen_items.dart';
 
-/// Stats level 2 — the activity calendar plus the session log, grouped by
-/// local calendar day. The heatmap reads the day rollup (constant time); the
-/// session list is the only thing that touches the log, and it pages.
+/// Stats level 2 — activity heatmap + lazy session log grouped cleanly by day.
 class ActivityScreen extends ConsumerStatefulWidget {
   const ActivityScreen({super.key});
 
@@ -35,72 +33,108 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
     final sessions = history.sessions(limit: _shown);
     final hasMore = history.retainedSessionCount > sessions.length;
 
-    // Group into day buckets, preserving newest-first order.
-    final groups = <String, List<GameSession>>{};
+    final entries = <_ActivityEntry>[];
+    String? currentDay;
     for (final s in sessions) {
-      groups.putIfAbsent(s.dayKey, () => []).add(s);
+      if (s.dayKey != currentDay) {
+        currentDay = s.dayKey;
+        entries.add(_ActivityDayHeader(currentDay));
+      }
+      entries.add(_ActivitySession(s, titles[s.gameId] ?? s.gameId));
     }
 
-    return Scaffold(
-      backgroundColor: t.bg,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(Insets.s4 + 2, Insets.s2, Insets.s4 + 2, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const ShellHeader(title: 'Activity'),
-              const Gap(Insets.s4),
-              Expanded(
-                child: sessions.isEmpty
-                    ? const DallyEmptyState(
-                        icon: Icons.calendar_today_outlined,
-                        title: 'No history yet',
-                        message: 'Finished games show up here, newest first.',
-                      )
-                    : NotificationListener<ScrollEndNotification>(
-                        onNotification: (n) {
-                          if (hasMore &&
-                              n.metrics.pixels > n.metrics.maxScrollExtent - 200) {
-                            setState(() => _shown += _pageSize);
-                          }
-                          return false;
-                        },
-                        child: ListView(
-                          physics: const BouncingScrollPhysics(),
-                          children: [
-                            ActivityHeatmap(days: days),
-                            const Gap(Insets.s6),
-                            for (final entry in groups.entries) ...[
-                              _DayHeader(dayKey: entry.key),
-                              for (final s in entry.value)
-                                _SessionRow(session: s, title: titles[s.gameId] ?? s.gameId),
-                              const Gap(Insets.s4),
-                            ],
-                            if (hasMore)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: Insets.s5),
-                                child: Text('Loading more…',
-                                    style: DallyType.body
-                                        .copyWith(fontSize: 12, color: t.textFaint)),
-                              ),
-                            const Gap(Insets.s5),
-                          ],
-                        ),
-                      ),
+    return FloatingHeaderScaffold(
+      title: 'Activity',
+      child: sessions.isEmpty
+          ? const Padding(
+              padding: EdgeInsets.only(top: 58),
+              child: DallyEmptyState(
+                icon: Icons.calendar_today_outlined,
+                title: 'No history yet',
+                message: 'Finished games show up here, newest first.',
               ),
-            ],
-          ),
-        ),
-      ),
+            )
+          : NotificationListener<ScrollEndNotification>(
+              onNotification: (n) {
+                if (hasMore &&
+                    n.metrics.pixels > n.metrics.maxScrollExtent - 200) {
+                  setState(() => _shown += _pageSize);
+                }
+                return false;
+              },
+              child: CustomScrollView(
+                physics: const BouncingScrollPhysics(),
+                slivers: [
+                  const SliverToBoxAdapter(child: SizedBox(height: 66)),
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: Insets.s4 + 2,
+                      ),
+                      child: Column(
+                        children: [
+                          ActivityHeatmap(days: days),
+                          const Gap(Insets.s5),
+                        ],
+                      ),
+                    ),
+                  ),
+                  SliverPadding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: Insets.s4 + 2,
+                    ),
+                    sliver: SliverList.builder(
+                      itemCount: entries.length + (hasMore ? 1 : 0),
+                      itemBuilder: (context, index) {
+                        if (index == entries.length) {
+                          return Padding(
+                            padding: const EdgeInsets.only(
+                              top: Insets.s3,
+                              bottom: Insets.s5,
+                            ),
+                            child: Text(
+                              'Loading more…',
+                              style: DallyType.body.copyWith(
+                                fontSize: 12,
+                                color: t.textFaint,
+                              ),
+                            ),
+                          );
+                        }
+                        return switch (entries[index]) {
+                          _ActivityDayHeader(:final dayKey) =>
+                            ActivityDayHeader(dayKey: dayKey),
+                          _ActivitySession(:final session, :final title) =>
+                            ActivitySessionRow(
+                              session: session,
+                              title: title,
+                            ),
+                        };
+                      },
+                    ),
+                  ),
+                  const SliverToBoxAdapter(child: Gap(Insets.s5)),
+                ],
+              ),
+            ),
     );
   }
 }
 
-/// An 18×7 day heatmap whose four levels are derived from the player's own
-/// busiest day, not from absolute counts — so a light player still sees shape.
-/// Cells are `1fr` with a square aspect, so it fits 320px and 480px alike; the
-/// range narrows to 14 weeks rather than shrinking cells below 8px.
+sealed class _ActivityEntry {}
+
+class _ActivityDayHeader extends _ActivityEntry {
+  _ActivityDayHeader(this.dayKey);
+  final String dayKey;
+}
+
+class _ActivitySession extends _ActivityEntry {
+  _ActivitySession(this.session, this.title);
+  final GameSession session;
+  final String title;
+}
+
+/// 18x7 day heatmap whose levels scale to the player's own busiest day.
 class ActivityHeatmap extends StatelessWidget {
   const ActivityHeatmap({super.key, required this.days, this.now});
 
@@ -125,7 +159,6 @@ class ActivityHeatmap extends StatelessWidget {
           weeks = 14;
           cell = (constraints.maxWidth - gap * (weeks - 1)) / weeks;
         }
-        // The grid ends on this week; column 0 is the oldest week shown.
         final endOfWeek = GameSession.dayBefore(today, today.weekday - 7);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -153,15 +186,19 @@ class ActivityHeatmap extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                Text('less',
-                    style: DallyType.body.copyWith(fontSize: 10, color: t.textFaint)),
+                Text(
+                  'less',
+                  style: DallyType.body.copyWith(fontSize: 10, color: t.textFaint),
+                ),
                 for (var l = 0; l < 4; l++)
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 2),
                     child: _cell(t, 9, l),
                   ),
-                Text('more',
-                    style: DallyType.body.copyWith(fontSize: 10, color: t.textFaint)),
+                Text(
+                  'more',
+                  style: DallyType.body.copyWith(fontSize: 10, color: t.textFaint),
+                ),
               ],
             ),
           ],
@@ -170,8 +207,14 @@ class ActivityHeatmap extends StatelessWidget {
     );
   }
 
-  int _levelFor(DateTime endOfWeek, int weeks, int w, int d, int peak, DateTime today) {
-    // Day at column w, row d, counting back from the current week.
+  int _levelFor(
+    DateTime endOfWeek,
+    int weeks,
+    int w,
+    int d,
+    int peak,
+    DateTime today,
+  ) {
     final offset = (weeks - 1 - w) * 7 + (6 - d);
     final day = GameSession.dayBefore(endOfWeek, offset - 7);
     if (day.isAfter(today)) return -1;
@@ -194,70 +237,9 @@ class ActivityHeatmap extends StatelessWidget {
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2)),
-    );
-  }
-}
-
-class _DayHeader extends StatelessWidget {
-  const _DayHeader({required this.dayKey});
-  final String dayKey;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final parts = dayKey.split('-').map(int.tryParse).toList();
-    final label = parts.length == 3 && !parts.contains(null)
-        ? formatDayLabel(DateTime(parts[0]!, parts[1]!, parts[2]!))
-        : dayKey;
-    return Padding(
-      padding: const EdgeInsets.only(top: Insets.s4, bottom: Insets.s2),
-      child: Text(label.toUpperCase(),
-          style: DallyType.label.copyWith(fontSize: 10, letterSpacing: 1.4, color: t.textFaint)),
-    );
-  }
-}
-
-class _SessionRow extends StatelessWidget {
-  const _SessionRow({required this.session, required this.title});
-  final GameSession session;
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final left = session.configLabel.isEmpty
-        ? formatTimeOfDay(session.startedAt)
-        : '${session.configLabel} · ${formatTimeOfDay(session.startedAt)}';
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 9),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title,
-                    style: DallyType.bodyStrong.copyWith(fontSize: 14, color: t.textPrimary)),
-                const SizedBox(height: 2),
-                Text(left,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: DallyType.monoSm.copyWith(fontSize: 10, color: t.textFaint)),
-              ],
-            ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(session.outcome.label,
-                  style: DallyType.body.copyWith(fontSize: 12, color: t.textMuted)),
-              const SizedBox(height: 2),
-              Text(formatDurationShort(session.durationSeconds),
-                  style: DallyType.monoSm.copyWith(fontSize: 10, color: t.textFaint)),
-            ],
-          ),
-        ],
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(2),
       ),
     );
   }

@@ -26,8 +26,8 @@ class AvoiderCore {
   AvoiderCore({required this.rng, required this.arenaWidth, required this.arenaHeight});
 
   final DallyRandom rng;
-  final double arenaWidth;
-  final double arenaHeight;
+  double arenaWidth;
+  double arenaHeight;
 
   // ── Authored tuning, in reference units ──────────────────────────────────
 
@@ -104,6 +104,27 @@ class AvoiderCore {
     _sinceSpawn = 0;
     _elapsed = 0;
     _nextGap = jumpSpan * 1.4;
+  }
+
+  /// Preserves active obstacles and jump state across orientation/window resizes.
+  void resize(double width, double height) {
+    if (width <= 0 || height <= 0) return;
+    final oldScale = scale;
+    final oldW = arenaWidth > 0 ? arenaWidth : width;
+    final sx = width / oldW;
+    arenaWidth = width;
+    arenaHeight = height;
+    final sRatio = oldScale > 0 ? scale / oldScale : 1.0;
+    y *= sRatio;
+    velocityY *= sRatio;
+    _sinceSpawn *= sx;
+    _nextGap *= sx;
+    for (var i = 0; i < obstacles.length; i++) {
+      obstacles[i] = Obstacle(
+        x: obstacles[i].x * sx,
+        height: obstacles[i].height * sRatio,
+      );
+    }
   }
 
   void jump() {

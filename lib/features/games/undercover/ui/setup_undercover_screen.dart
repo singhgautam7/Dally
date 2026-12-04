@@ -113,7 +113,8 @@ class _SetupUndercoverScreenState extends ConsumerState<SetupUndercoverScreen> {
     return SetupScaffold(
       title: 'Undercover',
       startLabel: 'Deal words',
-      onStart: error == null ? _start : () {},
+      onStart: _start,
+      startEnabled: error == null,
       onHowToPlay: () => openHowTo(context, ref,
           moduleId: widget.moduleId, subtitle: '$_count players'),
       bestLine: '${config.playerCount - config.hiding} civilians · '

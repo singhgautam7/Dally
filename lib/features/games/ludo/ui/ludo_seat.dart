@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/game/player_identity.dart';
+import '../../../../core/motion/motion_level.dart';
 import '../../../../core/theme/dally_tokens.dart';
 import '../../../../core/theme/motion.dart';
 import '../../../../core/theme/spacing.dart';
@@ -53,7 +54,9 @@ class LudoSeat extends StatelessWidget {
     final progress = '$home/$total';
 
     return AnimatedContainer(
-      duration: MotionPreset.appear.duration,
+      duration: MotionTokens.levelOf(context) == MotionLevel.off
+          ? Duration.zero
+          : MotionPreset.appear.duration,
       curve: MotionPreset.appear.curve,
       padding: const EdgeInsets.fromLTRB(Insets.s2 + 2, Insets.s2, Insets.s2, Insets.s2),
       decoration: BoxDecoration(

@@ -24,12 +24,13 @@ Read it before writing code. Run the checklist (§14) before finishing.
   raw `Color(0x…)`, a magic `EdgeInsets`, or an ad-hoc font size in a widget is
   a bug. Proportional geometry derived from a measured box (`cell * 0.14`) is
   responsiveness, not a magic number, and is encouraged.
-* **All eight preset themes work, and every custom triple works.** Since the v4
-  theme phase a palette is `palette(mode, accent, amoled)` — 2 modes × 10
-  accents × AMOLED — and the eight named presets are triples on top of it. Every
-  screen must be legible across all of them. The two that break things are
-  AMOLED (surfaces vanish into the background — that is what
-  `tokens.surfaceBorder` is for) and the light ones (tints collapse together).
+* **All 20 preset themes, Expressive/Classic modes, and custom triples work.**
+  A palette is `palette(mode, accentId, amoled, style)` — Light/Dark × 20
+  accents × AMOLED × Expressive/Classic — and the 20 curated presets are
+  triples on top of it. Every screen must be legible across all of them. The
+  two that break things are AMOLED (surfaces vanish into the background — that
+  is what `tokens.surfaceBorder` is for) and the light ones (tints collapse
+  together).
 * **Theme switching mid-game is instant and state-preserving.** No game state
   may live in a colour. A switch is a repaint: no board reset, no animation
   restart, no reflow, no clock reset.
@@ -104,6 +105,9 @@ The canonical shared modules:
 | `SetupScaffold` | Every setup screen. |
 
 **Controls & pieces**
+`AppButton` · `AppIconButton` (`plain` default) · `PillChip` ·
+`SegmentedToggle` · `AppSearchField` · `LabelledField` · `showAppBottomSheet` ·
+`showAppMenu` · `AppSnackbar` ·
 `PrimaryPill` (`.secondary` · `.danger` · `enabled`) · `OverflowButton` ·
 `UndoButton` · `RoundActionButton` · `CircularNumberPad` · `OptionStepper` ·
 `InlineStepper` · `SegmentedSelector` · `DallyToggle` · `FilterChipPill` ·
@@ -115,8 +119,9 @@ The canonical shared modules:
 |---|---|
 | `DallyRandom` via `randomProvider` | All randomness. §8. |
 | `FixedStepLoop` / `RealTimeGameMixin` | Anything that advances on its own. §6. |
-| `GameClock` | A game that times the player. |
-| `MotionRunner` + `MotionPreset` | All animation. §4. |
+| `GameClock` | A game that times the player (`notifyEachSecond: false` + `clockTick` when isolating ticking displays). |
+| `MotionRunner` + `MotionPreset` + `MotionTokens` | All animation & spring/level motion. §4. |
+| `GlyphCache` (`core/util/glyph_cache.dart`) | Caching repeated `TextPainter` layouts inside `CustomPainter`s. |
 | `UndoStack` (`core/game/undo.dart`) | All undo. §7. |
 | `fitBoard` (`core/util/board_fit.dart`) | All grid-board sizing. §10. |
 | `PlayerIdentity` / `paintPlayerToken` | All seats. §11. |
@@ -197,45 +202,36 @@ Shade toward `t.bg`, never toward literal black or white. "Darker" means
 
 ## 4. Motion
 
-All animation goes through `MotionPreset` + `MotionRunner`
-(`core/theme/motion.dart`). The vocabulary is closed:
+All board and game beats go through `MotionPreset` + `MotionRunner`
+(`core/theme/motion.dart`), while app chrome and micro-interactions use
+`core/motion/` (`MotionLevel`, `MotionTokens` / `MotionScope`, `SpringCurves`,
+`Pressable`, `DallyHaptics`, `ThemeRipple`, `RollingNumber`, `FloatingHeaderScaffold`).
 
-| Preset | Means |
+| MotionLevel | Effect |
 |---|---|
-| `move` | A piece travelling between two places. |
-| `settle` | A piece arriving and coming to rest. |
-| `appear` / `remove` | Something entering or leaving the board. |
-| `flip` | A card or tile turning over. |
-| `pop` | Emphasis on place, merge or score. |
-| `shake` | Rejection, or "look here". |
-| `pulse` | A resting highlight breathing. |
-| `countUp` | A score counting to its new value. |
+| `off` | Zero animation duration (`Duration.zero`), static transforms, immediate transitions; honoured automatically alongside OS "Remove animations". |
+| `subtle` | Restrained transitions without overshoot; default on <= 4 GB RAM devices (probed via `PlatformBridge.deviceMemory`). |
+| `expressive` | Full damped-spring choreography (`SpringCurves`) and subtle micro-corner morphs (`Pressable`). |
 
-Read the shaped value, not the raw 0→1: `flipScaleX`, `flipPastHalf`,
-`popScale()`, `shakeOffset()`, `pulseAlpha`.
-
-Flutter's implicit animations are allowed on one condition: **their duration and
-curve come from `core/theme/motion.dart`, and the duration collapses to
-`Duration.zero` under reduce motion.** A bare `AnimationController` with
-hand-picked timings is not allowed; neither is an inline
-`Duration(milliseconds: 140)`. The narrow exception is a bespoke run length no
-beat describes (the bottle spinner's decay, a dice tumble) — those keep their
-own duration and still collapse under reduce motion.
+Game beat presets (`MotionPreset`): `move`, `settle`, `appear`, `remove`,
+`flip`, `pop`, `shake`, `pulse`, `countUp`. Read the shaped value (`flipScaleX`,
+`flipPastHalf`, `popScale()`, `shakeOffset()`, `pulseAlpha`).
 
 Every animation is:
 
-* **Interruptible** — a superseded run completes its future at its end value and
-  never dangles. The core is always authoritative; the animation only draws, so
-  never await a run before applying game state.
-* **Reduce-motion-aware** — read `reduceMotionEnabled(context, ref)` in `build`
-  or `readReduceMotion(...)` in `initState`/`didChangeDependencies`. **Never
-  `reduceMotionOf` alone**: that is the OS flag only and silently ignores
-  Dally's own Settings toggle.
-* **Theme-switch-safe** — §3.2.
-* **Scoped** — inside a `RepaintBoundary`. A per-frame loop publishes through a
-  `ValueNotifier` the painter listens to rather than `setState`-ing the screen.
+* **Interruptible & guarded** — a superseded async timer or `MotionRunner` step
+  uses a generation counter or cancellable `Timer` and never mutates state after
+  restart or disposal.
+* **Motion-level-aware** — read `reduceMotionEnabled(context, ref)` or
+  `MotionTokens.levelOf(context)`. **Never `reduceMotionOf` alone**: that skips
+  Dally's own `MotionLevel` setting.
+* **Theme-switch-safe** — §3.2 (`ThemeRipple` captures visual snapshot when
+  enabled; `MaterialApp.themeAnimationDuration` is `Duration.zero`).
+* **Scoped** — inside a `RepaintBoundary`. High-frequency loops publish through
+  a `ValueNotifier` rather than calling whole-screen `setState` at 60 Hz.
 
-No springs, bounce, 3D, particles, screen wipes, confetti, or sound-as-feedback.
+Keep motion tactile and calm: avoid particle confetti, full-screen wipes, or
+sound-only feedback.
 
 ---
 
